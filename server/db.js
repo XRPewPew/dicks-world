@@ -420,7 +420,7 @@ const markHandledStmt = db.prepare(
 );
 
 const markHandledIfUnchangedStmt = db.prepare(
-  'UPDATE messages SET flagged_for_heartbeat = 0, is_read = 1, updated_at = ? WHERE id = ? AND updated_at = ?',
+  'UPDATE messages SET flagged_for_heartbeat = 0, is_read = 1, updated_at = ? WHERE id = ? AND flagged_for_heartbeat = 1 AND admin_reply = ?',
 );
 
 export function markMessagesHandled(items) {
@@ -430,7 +430,7 @@ export function markMessagesHandled(items) {
   const tx = db.transaction((entries) => {
     for (const entry of entries) {
       if (entry && typeof entry === 'object') {
-        const result = markHandledIfUnchangedStmt.run(now, entry.id, entry.updated_at);
+        const result = markHandledIfUnchangedStmt.run(now, entry.id, entry.admin_reply);
         if (result.changes > 0) handledIds.push(entry.id);
       } else {
         const result = markHandledStmt.run(now, entry);

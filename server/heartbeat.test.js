@@ -330,7 +330,46 @@ describe('LLM heartbeat execution and deterministic fallback brain', () => {
     assert.ok(stillFlagged);
     assert.equal(stillFlagged.admin_reply, 'Tell Bob thanks for the bone!');
 
-    updateMessage(msg.id, { flagged_for_heartbeat: false });
+    const readOnlyFetch = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      updateMessage(msg.id, { is_read: true });
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    nextLocation: 'desk',
+                    posture: 'biped',
+                    action: 'Replying to Bob at the desk',
+                    newMood: 'happy',
+                    diaryEntry: 'Thanked Bob for the bone at the desk.',
+                    energyDelta: -5,
+                  }),
+                },
+              },
+            ],
+          };
+        },
+      };
+    };
+
+    const secondResult = await runHeartbeat({
+      apiKey: 'test-key',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: 'qwen/qwen3.8-27b:free',
+      fetchImpl: readOnlyFetch,
+      logger: createMockLogger(),
+    });
+
+    assert.deepEqual(secondResult.processedMessageIds, [msg.id]);
+    assert.equal(
+      getFlaggedMessages().find((m) => m.id === msg.id),
+      undefined,
+    );
   });
 });
 

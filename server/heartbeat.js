@@ -391,7 +391,7 @@ export async function runHeartbeat(options = {}) {
 
   const processedMessageIds =
     !guarded.overridden && flagged.length > 0
-      ? markMessagesHandled([{ id: flagged[0].id, updated_at: flagged[0].updated_at }])
+      ? markMessagesHandled([{ id: flagged[0].id, admin_reply: flagged[0].admin_reply }])
       : [];
 
   return {
