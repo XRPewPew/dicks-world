@@ -22,10 +22,6 @@ function broadcast(payload) {
   }
 }
 
-wss.on('error', (err) => {
-  console.error('WebSocket server error:', err.message);
-});
-
 wss.on('connection', (ws) => {
   ws.on('error', (err) => {
     console.error('WebSocket client error:', err.message);
