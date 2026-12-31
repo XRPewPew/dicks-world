@@ -24,6 +24,8 @@ npm start       # app, API, and WS on http://localhost:3001 (override with PORT,
 - `PATCH /api/state` (or `PUT /api/state`): updates any subset of state fields, persists to SQLite, and broadcasts live over `/ws`
 - `GET /api/diary`: returns the latest diary entries (default `limit=10`)
 - `POST /api/diary`: appends a diary entry (`entry`, optional `mood`) and broadcasts it over `/ws`
+- `POST /api/mailbox`: public visitor note (`message` up to 140 characters, optional `sender_name` up to 30). One per IP per 24 hours; only a keyed hash of the IP is stored. Dick reads up to 3 pending notes per heartbeat, as untrusted input
+- `GET /api/admin/mailbox`, `PATCH|DELETE /api/admin/mailbox/:id`: moderate visitor notes (`status`: `pending`, `read`, `dismissed`)
 - `POST /api/messages`: submits a visitor message (`sender`, `body`) to Dick's mailbox
 - `POST /api/trigger-heartbeat`: manually runs one autonomous heartbeat tick (protected by `ADMIN_API_TOKEN`)
 - `WS /ws`: pushes initial state and recent diary entries on connect and broadcasts `{ type: "state", state }` and `{ type: "diary", entry }` updates to all viewers

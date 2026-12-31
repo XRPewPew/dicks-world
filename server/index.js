@@ -26,6 +26,12 @@ import {
   runHeartbeat,
   startHeartbeatScheduler,
 } from './heartbeat.js';
+import {
+  addVisitorNote,
+  deleteVisitorNote,
+  listVisitorNotes,
+  setVisitorNoteStatus,
+} from './mailbox.js';
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 
@@ -58,6 +64,8 @@ export function createAppServer({
   heartbeatIntervalMs = parseHeartbeatIntervalMs(),
   enableScheduler = true,
   heartbeatOptions = {},
+  // Railway's edge sets X-Real-IP; anywhere else the header is caller-controlled.
+  trustProxy = Boolean(process.env.RAILWAY_ENVIRONMENT_ID),
   logger = console,
 } = {}) {
   const normalizedAdminToken = typeof adminApiToken === 'string' ? adminApiToken.trim() : '';
@@ -176,6 +184,37 @@ export function createAppServer({
     try {
       const message = addMessage(req.body);
       res.status(201).json(message);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/mailbox', (req, res, next) => {
+    try {
+      const ip = (trustProxy && req.get('x-real-ip')) || req.socket.remoteAddress || 'unknown';
+      res.status(201).json(addVisitorNote(req.body, ip));
+    } catch (err) {
+      if (err.retryAfter) res.set('Retry-After', String(err.retryAfter));
+      next(err);
+    }
+  });
+
+  app.get('/api/admin/mailbox', requireAdminToken, (req, res) => {
+    res.json(listVisitorNotes(req.query.limit, req.query.offset));
+  });
+
+  app.patch('/api/admin/mailbox/:id', requireAdminToken, (req, res, next) => {
+    try {
+      res.json(setVisitorNoteStatus(req.params.id, req.body?.status));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.delete('/api/admin/mailbox/:id', requireAdminToken, (req, res, next) => {
+    try {
+      deleteVisitorNote(req.params.id);
+      res.status(204).end();
     } catch (err) {
       next(err);
     }

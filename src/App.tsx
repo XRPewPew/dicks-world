@@ -1,10 +1,12 @@
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MathUtils, PerspectiveCamera } from 'three';
 import { Dick } from './Dick';
 import { Hud } from './Hud';
+import { Mailbox } from './Mailbox';
 import { createMotion, placeAt, sendTo } from './motion';
+import { NoteModal } from './NoteModal';
 import { Room } from './Room';
 import { useDogSync } from './useDogSync';
 import { isStationId } from './world';
@@ -32,6 +34,9 @@ export function App() {
   const [motion] = useState(createMotion);
   const initializedRef = useRef(false);
   const { dogState, diary, connected } = useDogSync();
+  const [noteOpen, setNoteOpen] = useState(false);
+  const openNote = useCallback(() => setNoteOpen(true), []);
+  const closeNote = useCallback(() => setNoteOpen(false), []);
 
   useEffect(() => {
     if (!dogState || !isStationId(dogState.location)) return;
@@ -66,6 +71,7 @@ export function App() {
         />
         <FitRoomWidth />
         <Room />
+        <Mailbox onOpen={openNote} />
         <Dick motion={motion} mode={posture} />
         <OrbitControls
           makeDefault
@@ -81,7 +87,8 @@ export function App() {
       </Canvas>
 
       <h1>Dick's World</h1>
-      <Hud dogState={dogState} diary={diary} connected={connected} />
+      <Hud dogState={dogState} diary={diary} connected={connected} onLeaveNote={openNote} />
+      {noteOpen && <NoteModal onClose={closeNote} />}
     </>
   );
 }

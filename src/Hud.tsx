@@ -5,6 +5,7 @@ interface HudProps {
   dogState: DogState | null;
   diary: DiaryEntry[];
   connected: boolean;
+  onLeaveNote: () => void;
 }
 
 function formatTimestamp(iso: string) {
@@ -18,7 +19,7 @@ function formatTimestamp(iso: string) {
   }).format(date);
 }
 
-export function Hud({ dogState, diary, connected }: HudProps) {
+export function Hud({ dogState, diary, connected, onLeaveNote }: HudProps) {
   const [diaryOpen, setDiaryOpen] = useState(false);
 
   const energy = dogState ? Math.max(0, Math.min(100, dogState.energy)) : 0;
@@ -35,6 +36,18 @@ export function Hud({ dogState, diary, connected }: HudProps) {
               />
               {dogState ? dogState.mood : 'loading'}
             </span>
+            <button
+              type="button"
+              className="hud-diary-toggle hud-note"
+              aria-label="Leave a Note"
+              title="Leave a Note"
+              onClick={onLeaveNote}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="m3 7 9 7 9-7" />
+              </svg>
+            </button>
             <button
               type="button"
               className="hud-diary-toggle"

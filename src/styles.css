@@ -97,6 +97,10 @@ h1 {
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
+.hud-note {
+  margin-left: auto;
+}
+
 .hud-diary-toggle:hover {
   background: #fdeed6;
   border-color: rgba(154, 79, 38, 0.45);
@@ -219,6 +223,94 @@ h1 {
   color: #4a2a18;
 }
 
+.note-modal {
+  position: fixed;
+  bottom: 18px;
+  left: 20px;
+  z-index: 20;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 24px));
+  padding: 14px 15px;
+  border: 1px solid rgba(154, 79, 38, 0.2);
+  border-radius: 16px;
+  background: rgba(255, 248, 236, 0.95);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 32px rgba(74, 42, 24, 0.2);
+}
+
+.note-header,
+.note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.note-header h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.note-close {
+  border: 0;
+  background: none;
+  color: #7c563f;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.note-form textarea,
+.note-form input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #c99b6d;
+  border-radius: 10px;
+  background: #fffdf9;
+  color: #4a2a18;
+  font: inherit;
+  resize: none;
+}
+
+.note-actions span {
+  font-size: 12px;
+  color: #8b654c;
+}
+
+.note-actions button {
+  padding: 7px 14px;
+  border: 1px solid #9a4f26;
+  border-radius: 10px;
+  background: #9a4f26;
+  color: #fff8ec;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.note-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.note-status {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.note-error {
+  margin: 0;
+  color: #b42318;
+  font-weight: 600;
+}
+
 .merch-footer {
   position: fixed;
   right: 20px;
@@ -255,6 +347,17 @@ h1 {
     top: 12px;
     right: 12px;
     width: min(260px, calc(100vw - 24px));
+  }
+
+  .note-modal {
+    left: 12px;
+    bottom: 12px;
+  }
+
+  /* 16px keeps iOS from zooming the page when a field is focused. */
+  .note-form textarea,
+  .note-form input {
+    font-size: 16px;
   }
 
   .merch-footer {

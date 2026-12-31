@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { AdminMailbox } from './AdminMailbox';
 import type { DiaryEntry, DogState } from './useDogSync';
 
 interface VisitorMessage {
@@ -127,13 +128,13 @@ export function AdminPage() {
     }
   }
 
-  function handleSignOut() {
+  const handleSignOut = useCallback(() => {
     sessionStorage.removeItem(TOKEN_KEY);
     setToken('');
     setOverview(null);
     setNeedsAuth(true);
     setNotice('');
-  }
+  }, []);
 
   async function handleSavePromptNotes(e: FormEvent) {
     e.preventDefault();
@@ -482,6 +483,8 @@ export function AdminPage() {
             </form>
           </section>
         </div>
+
+        <AdminMailbox apiFetch={apiFetch} refreshKey={overview} onUnauthorized={handleSignOut} />
 
         <section className="admin-card" aria-label="Visitor inbox">
           <div className="admin-inbox-header">
