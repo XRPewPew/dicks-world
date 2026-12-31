@@ -292,6 +292,7 @@ h1.is-dark-scene {
   background: #f4dec0;
   color: #572f23;
   text-align: center;
+  pointer-events: auto;
   transition: filter 600ms ease;
 }
 
@@ -349,7 +350,6 @@ h1.is-dark-scene {
   font-weight: 700;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
-  pointer-events: auto;
   touch-action: manipulation;
 }
 
@@ -358,8 +358,8 @@ h1.is-dark-scene {
   color: #8a3d2d;
 }
 
-.merch-poster:focus-within .merch-poster-slide,
-.merch-poster:has(a:hover) .merch-poster-slide {
+.merch-poster:hover .merch-poster-slide,
+.merch-poster:focus-within .merch-poster-slide {
   animation-play-state: paused;
 }
 
