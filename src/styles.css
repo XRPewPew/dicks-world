@@ -1,0 +1,76 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: #f6dfc3;
+  color: #4a2a18;
+  font: 15px/1.4 ui-rounded, 'Nunito', system-ui, sans-serif;
+}
+
+h1 {
+  position: fixed;
+  top: 16px;
+  left: 20px;
+  margin: 0;
+  font-size: 26px;
+  pointer-events: none;
+}
+
+.debug {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 24px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: #fff8ecee;
+  box-shadow: 0 4px 18px #4a2a1833;
+  transform: translateX(-50%);
+}
+
+.debug div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.debug span {
+  font-weight: 600;
+}
+
+.debug button {
+  padding: 6px 12px;
+  border: 1px solid #c99b6d;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.debug button:hover {
+  background: #fdeed6;
+}
+
+.debug button[aria-pressed='true'] {
+  border-color: #9a4f26;
+  background: #9a4f26;
+  color: white;
+}
+
+.debug output {
+  min-width: 200px;
+  text-align: center;
+}
