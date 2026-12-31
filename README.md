@@ -24,9 +24,18 @@ npm start       # app, API, and WS on http://localhost:3001 (override with PORT,
 - `PATCH /api/state` (or `PUT /api/state`): updates any subset of state fields, persists to SQLite, and broadcasts live over `/ws`
 - `GET /api/diary`: returns the latest diary entries (default `limit=10`)
 - `POST /api/diary`: appends a diary entry (`entry`, optional `mood`) and broadcasts it over `/ws`
+- `POST /api/messages`: submits a visitor message (`sender`, `body`) to Dick's mailbox
 - `WS /ws`: pushes initial state and recent diary entries on connect and broadcasts `{ type: "state", state }` and `{ type: "diary", entry }` updates to all viewers
 
-Set `ADMIN_API_TOKEN` in `.env` (see `.env.example`) to protect write endpoints (`PATCH/PUT /api/state`, `POST /api/diary`) via `Authorization: Bearer <token>` or `x-api-key: <token>`. When unset in local dev, writes are allowed with a startup warning; `GET` endpoints and `/ws` are always public.
+## Admin Console (`/admin`)
+
+Password-protected via `ADMIN_API_TOKEN` in `.env` (see `.env.example`), backing `/api/admin/*` endpoints:
+
+- **Prompt Tweaks**: view read-only `SOUL.md` and edit SQLite-persisted `prompt_notes` appended on every heartbeat
+- **Inbox / Mailbox**: view all visitor messages, mark read/unread, delete spam, and reply/flag for Dick's next heartbeat
+- **Controls**: trigger a heartbeat immediately (`POST /api/admin/heartbeat`) and inspect Dick's latest state and raw diary log
+
+Set `ADMIN_API_TOKEN` in `.env` to protect write endpoints (`PATCH/PUT /api/state`, `POST /api/diary`, `/api/admin/*`) via `Authorization: Bearer <token>` or `x-api-key: <token>`. When unset in local dev, writes are allowed with a startup warning; `GET` endpoints and `/ws` are always public.
 
 ## Layout
 
