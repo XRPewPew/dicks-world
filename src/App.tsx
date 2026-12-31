@@ -4,6 +4,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MathUtils, PerspectiveCamera } from 'three';
 import { Dick } from './Dick';
 import { Hud } from './Hud';
+import {
+  formatUtcTime,
+  getLightingForUtcHours,
+  getUtcHours,
+  parseUtcOverride,
+  type LightingState,
+} from './lighting';
 import { createMotion, placeAt, sendTo } from './motion';
 import { Room } from './Room';
 import { useDogSync } from './useDogSync';
@@ -11,6 +18,23 @@ import { isStationId } from './world';
 
 const CAMERA_FOV = 42;
 const MIN_ROOM_ASPECT = 1.35;
+const LIGHTING_TICK_MS = 10_000;
+
+function useUtcLighting(): LightingState {
+  const [override] = useState(() => parseUtcOverride(window.location.search));
+  const [lighting, setLighting] = useState<LightingState>(() =>
+    getLightingForUtcHours(override ?? getUtcHours()),
+  );
+
+  useEffect(() => {
+    if (override !== null) return;
+    const update = () => setLighting(getLightingForUtcHours(getUtcHours()));
+    const id = window.setInterval(update, LIGHTING_TICK_MS);
+    return () => window.clearInterval(id);
+  }, [override]);
+
+  return lighting;
+}
 
 /** Widens the vertical FOV on narrow screens so the full room width stays in view. */
 function FitRoomWidth() {
@@ -32,6 +56,11 @@ export function App() {
   const [motion] = useState(createMotion);
   const initializedRef = useRef(false);
   const { dogState, diary, connected } = useDogSync();
+  const lighting = useUtcLighting();
+
+  useEffect(() => {
+    document.body.style.background = lighting.background;
+  }, [lighting.background]);
 
   useEffect(() => {
     if (!dogState || !isStationId(dogState.location)) return;
@@ -49,13 +78,13 @@ export function App() {
   return (
     <>
       <Canvas shadows dpr={[1, 2]} camera={{ position: [2.6, 4.6, 9.2], fov: CAMERA_FOV }}>
-        <color attach="background" args={['#f6dfc3']} />
-        <hemisphereLight args={['#fff4e0', '#b07a50', 1.5]} />
+        <color attach="background" args={[lighting.background]} />
+        <hemisphereLight args={[lighting.hemiSky, lighting.hemiGround, lighting.hemiIntensity]} />
         <directionalLight
           castShadow
-          position={[4, 7, 5]}
-          intensity={2}
-          color="#ffe3bd"
+          position={lighting.dirPosition}
+          intensity={lighting.dirIntensity}
+          color={lighting.dirColor}
           shadow-mapSize={[2048, 2048]}
           shadow-bias={-0.0004}
           shadow-normalBias={0.03}
@@ -65,7 +94,7 @@ export function App() {
           shadow-camera-bottom={-7}
         />
         <FitRoomWidth />
-        <Room />
+        <Room lighting={lighting} />
         <Dick motion={motion} mode={posture} />
         <OrbitControls
           makeDefault
@@ -80,7 +109,14 @@ export function App() {
         />
       </Canvas>
 
-      <h1>Dick's World</h1>
+      <h1 className={lighting.isDark ? 'is-dark-scene' : undefined}>Dick's World</h1>
+      <div
+        className={`utc-clock ${lighting.isDark ? 'is-dark-scene' : ''}`}
+        aria-label="World UTC time"
+      >
+        <span>{formatUtcTime(lighting.utcHours)}</span>
+        <span className="utc-phase">· {lighting.phaseLabel}</span>
+      </div>
       <Hud dogState={dogState} diary={diary} connected={connected} />
     </>
   );

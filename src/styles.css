@@ -10,6 +10,7 @@ body {
   background: #f6dfc3;
   color: #4a2a18;
   font: 15px/1.4 ui-rounded, 'Nunito', system-ui, sans-serif;
+  transition: background-color 600ms ease;
 }
 
 h1 {
@@ -19,6 +20,41 @@ h1 {
   margin: 0;
   font-size: 26px;
   pointer-events: none;
+  transition: color 400ms ease;
+}
+
+h1.is-dark-scene {
+  color: #f6e7cf;
+  text-shadow: 0 1px 10px rgba(10, 14, 30, 0.45);
+}
+
+.utc-clock {
+  position: fixed;
+  left: 20px;
+  bottom: 14px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 248, 236, 0.62);
+  color: rgba(74, 42, 24, 0.72);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  transition: color 400ms ease, background-color 400ms ease;
+}
+
+.utc-clock.is-dark-scene {
+  background: rgba(24, 30, 56, 0.68);
+  color: rgba(246, 231, 207, 0.88);
+}
+
+.utc-phase {
+  opacity: 0.85;
 }
 
 .hud {
@@ -255,6 +291,11 @@ h1 {
     top: 12px;
     right: 12px;
     width: min(260px, calc(100vw - 24px));
+  }
+
+  .utc-clock {
+    left: 12px;
+    bottom: 10px;
   }
 
   .merch-footer {

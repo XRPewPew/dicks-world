@@ -1,8 +1,21 @@
 import { RoundedBox } from '@react-three/drei';
 import type { ReactNode } from 'react';
+import type { LightingState } from './lighting';
 import { BED, BED_HEADING } from './world';
 
 type Vec3 = [number, number, number];
+
+const WINDOW_STARS: readonly { pos: [number, number]; radius: number }[] = [
+  { pos: [-0.72, 0.68], radius: 0.022 },
+  { pos: [-0.4, 0.42], radius: 0.018 },
+  { pos: [-0.18, 0.75], radius: 0.024 },
+  { pos: [0.16, 0.52], radius: 0.018 },
+  { pos: [0.46, 0.72], radius: 0.022 },
+  { pos: [0.76, 0.36], radius: 0.02 },
+  { pos: [-0.62, 0.14], radius: 0.016 },
+  { pos: [0.34, 0.18], radius: 0.016 },
+  { pos: [-0.04, 0.28], radius: 0.018 },
+];
 
 const WOOD = '#a86f43';
 const WOOD_DARK = '#7a4a2c';
@@ -51,24 +64,45 @@ function Shell() {
   );
 }
 
-function Window() {
+function Window({ lighting }: { lighting: LightingState }) {
   return (
     <group name="window" position={[1, 2.15, -4]}>
       <mesh position={[0, 0, -0.6]}>
         <planeGeometry args={[4, 3.4]} />
-        <meshBasicMaterial color="#a9dcf2" />
+        <meshBasicMaterial color={lighting.windowSky} />
       </mesh>
-      <mesh position={[0.5, 0.45, -0.55]}>
-        <circleGeometry args={[0.2, 20]} />
-        <meshBasicMaterial color="#fff0b0" />
-      </mesh>
+      {lighting.starOpacity > 0.01 &&
+        WINDOW_STARS.map(({ pos, radius }, index) => (
+          <mesh key={index} position={[pos[0], pos[1], -0.57]}>
+            <circleGeometry args={[radius, 8]} />
+            <meshBasicMaterial color="#f4f6ff" transparent opacity={lighting.starOpacity} />
+          </mesh>
+        ))}
+      {lighting.sunVisible && lighting.sunOpacity > 0.01 && (
+        <mesh position={lighting.sunPosition}>
+          <circleGeometry args={[0.2, 20]} />
+          <meshBasicMaterial color={lighting.sunColor} transparent opacity={lighting.sunOpacity} />
+        </mesh>
+      )}
+      {lighting.moonVisible && lighting.moonOpacity > 0.01 && (
+        <group position={lighting.moonPosition}>
+          <mesh>
+            <circleGeometry args={[0.17, 20]} />
+            <meshBasicMaterial color="#eef3ff" transparent opacity={lighting.moonOpacity} />
+          </mesh>
+          <mesh position={[0.055, 0.04, 0.005]}>
+            <circleGeometry args={[0.145, 20]} />
+            <meshBasicMaterial color={lighting.windowSky} transparent opacity={lighting.moonOpacity} />
+          </mesh>
+        </group>
+      )}
       <mesh position={[-0.6, -1.25, -0.5]}>
         <circleGeometry args={[0.95, 24]} />
-        <meshBasicMaterial color="#7fb56b" />
+        <meshBasicMaterial color={lighting.hillBack} />
       </mesh>
       <mesh position={[0.8, -1.4, -0.45]}>
         <circleGeometry args={[0.95, 24]} />
-        <meshBasicMaterial color="#69a159" />
+        <meshBasicMaterial color={lighting.hillFront} />
       </mesh>
       <Box size={[2.24, 0.12, 0.16]} position={[0, 1, 0]} color={TRIM} />
       <Box size={[2.4, 0.12, 0.34]} position={[0, -1, 0.08]} color={TRIM} />
@@ -84,7 +118,7 @@ function Window() {
   );
 }
 
-function Desk() {
+function Desk({ lighting }: { lighting: LightingState }) {
   return (
     <group name="desk" position={[-4.3, 0, -0.6]}>
       <Box size={[1.1, 0.1, 2.3]} position={[0, 0.75, 0]} color={WOOD} />
@@ -110,9 +144,19 @@ function Desk() {
         </mesh>
         <mesh position={[0, 0.62, 0]}>
           <coneGeometry args={[0.26, 0.3, 16, 1, true]} />
-          <meshStandardMaterial color="#ffd98a" emissive="#ffb545" emissiveIntensity={0.6} side={2} />
+          <meshStandardMaterial
+            color="#ffd98a"
+            emissive="#ffb545"
+            emissiveIntensity={lighting.lampEmissiveIntensity}
+            side={2}
+          />
         </mesh>
-        <pointLight position={[0.1, 0.5, 0]} color="#ffc37a" intensity={2.5} distance={4} />
+        <pointLight
+          position={[0.1, 0.5, 0]}
+          color="#ffc37a"
+          intensity={lighting.lampIntensity}
+          distance={lighting.lampDistance}
+        />
       </group>
     </group>
   );
@@ -199,12 +243,12 @@ function Plant() {
   );
 }
 
-export function Room() {
+export function Room({ lighting }: { lighting: LightingState }) {
   return (
     <>
       <Shell />
-      <Window />
-      <Desk />
+      <Window lighting={lighting} />
+      <Desk lighting={lighting} />
       <Bed />
       <Rug />
       <PosterFrame />
