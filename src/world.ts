@@ -23,3 +23,7 @@ export const STATIONS: Record<StationId, Station> = {
 };
 
 export const STATION_IDS = Object.keys(STATIONS) as StationId[];
+
+export function isStationId(value: string): value is StationId {
+  return Object.prototype.hasOwnProperty.call(STATIONS, value);
+}
