@@ -8,6 +8,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import {
   addDiaryEntry,
   addMessage,
+  countMessages,
   deleteMessage,
   getAllDiaryEntries,
   getDiaryEntries,
@@ -148,6 +149,7 @@ app.get('/api/admin/overview', requireAdminToken, (_req, res) => {
     state: getDogState(),
     diary: getAllDiaryEntries(100),
     messages: listMessages(),
+    messages_total: countMessages(),
   });
 });
 
@@ -164,8 +166,11 @@ app.put('/api/admin/prompt-notes', requireAdminToken, (req, res, next) => {
   }
 });
 
-app.get('/api/admin/messages', requireAdminToken, (_req, res) => {
-  res.json({ messages: listMessages() });
+app.get('/api/admin/messages', requireAdminToken, (req, res) => {
+  res.json({
+    messages: listMessages(req.query.limit, req.query.offset),
+    total: countMessages(),
+  });
 });
 
 app.patch('/api/admin/messages/:id', requireAdminToken, (req, res, next) => {
@@ -195,6 +200,7 @@ app.post('/api/admin/heartbeat', requireAdminToken, (_req, res, next) => {
       ...result,
       diary: getAllDiaryEntries(100),
       messages: listMessages(),
+      messages_total: countMessages(),
     });
   } catch (err) {
     next(err);

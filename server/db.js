@@ -277,8 +277,10 @@ const selectMessagesStmt = db.prepare(
   `SELECT id, sender, body, is_read, flagged_for_heartbeat, admin_reply, created_at, updated_at
    FROM messages
    ORDER BY created_at DESC, id DESC
-   LIMIT ?`,
+   LIMIT ? OFFSET ?`,
 );
+
+const countMessagesStmt = db.prepare('SELECT COUNT(*) AS count FROM messages');
 
 const selectFlaggedMessagesStmt = db.prepare(
   `SELECT id, sender, body, is_read, flagged_for_heartbeat, admin_reply, created_at, updated_at
@@ -309,10 +311,16 @@ const updateMessageStmt = db.prepare(
 
 const deleteMessageStmt = db.prepare('DELETE FROM messages WHERE id = ?');
 
-export function listMessages(limit = 200) {
-  const parsed = Number.isFinite(Number(limit)) ? Math.floor(Number(limit)) : 200;
-  const clamped = Math.max(1, Math.min(500, parsed));
-  return selectMessagesStmt.all(clamped).map(serializeMessage);
+export function listMessages(limit = 200, offset = 0) {
+  const parsedLimit = Number.isFinite(Number(limit)) ? Math.floor(Number(limit)) : 200;
+  const clampedLimit = Math.max(1, Math.min(500, parsedLimit));
+  const parsedOffset = Number.isFinite(Number(offset)) ? Math.floor(Number(offset)) : 0;
+  const clampedOffset = Math.max(0, parsedOffset);
+  return selectMessagesStmt.all(clampedLimit, clampedOffset).map(serializeMessage);
+}
+
+export function countMessages() {
+  return countMessagesStmt.get().count;
 }
 
 export function getFlaggedMessages() {

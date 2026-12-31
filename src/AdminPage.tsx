@@ -21,6 +21,7 @@ interface AdminOverview {
   state: DogState;
   diary: DiaryEntry[];
   messages: VisitorMessage[];
+  messages_total: number;
 }
 
 type InboxFilter = 'all' | 'unread' | 'flagged';
@@ -55,6 +56,7 @@ export function AdminPage() {
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
   const [busyMessageId, setBusyMessageId] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const apiFetch = useCallback(
     (url: string, init: RequestInit = {}, overrideToken?: string) => {
@@ -175,6 +177,7 @@ export function AdminPage() {
         state: DogState;
         diary: DiaryEntry[];
         messages: VisitorMessage[];
+        messages_total: number;
         prompt: string;
       };
       setOverview((prev) =>
@@ -184,6 +187,7 @@ export function AdminPage() {
               state: data.state,
               diary: data.diary,
               messages: data.messages,
+              messages_total: data.messages_total,
               effective_prompt: data.prompt,
             }
           : prev,
@@ -244,13 +248,56 @@ export function AdminPage() {
       }
       if (!res.ok) throw new Error('Failed to delete message');
       setOverview((prev) =>
-        prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== id) } : prev,
+        prev
+          ? {
+              ...prev,
+              messages: prev.messages.filter((m) => m.id !== id),
+              messages_total: Math.max(0, prev.messages_total - 1),
+            }
+          : prev,
       );
       setNotice('Message deleted.');
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Delete failed');
     } finally {
       setBusyMessageId(null);
+    }
+  }
+
+  async function handleLoadMoreMessages() {
+    if (!overview) return;
+    setLoadingMore(true);
+    try {
+      const res = await apiFetch(
+        `/api/admin/messages?limit=200&offset=${overview.messages.length}`,
+      );
+      if (res.status === 401) {
+        handleSignOut();
+        return;
+      }
+      if (!res.ok) throw new Error('Failed to load older messages');
+      const data = (await res.json()) as { messages: VisitorMessage[]; total: number };
+      setOverview((prev) => {
+        if (!prev) return prev;
+        const existingIds = new Set(prev.messages.map((m) => m.id));
+        const extra = data.messages.filter((m) => !existingIds.has(m.id));
+        return {
+          ...prev,
+          messages: [...prev.messages, ...extra],
+          messages_total: data.total,
+        };
+      });
+      setReplyDrafts((prev) => {
+        const next = { ...prev };
+        for (const m of data.messages) {
+          if (next[m.id] === undefined) next[m.id] = m.admin_reply;
+        }
+        return next;
+      });
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Failed to load messages');
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -553,6 +600,21 @@ export function AdminPage() {
                 );
               })}
             </ul>
+          )}
+
+          {overview.messages.length < overview.messages_total && (
+            <div className="admin-actions-row" style={{ marginTop: 12 }}>
+              <button
+                type="button"
+                className="admin-btn"
+                disabled={loadingMore}
+                onClick={handleLoadMoreMessages}
+              >
+                {loadingMore
+                  ? 'Loading…'
+                  : `Load older messages (${overview.messages_total - overview.messages.length} remaining)`}
+              </button>
+            </div>
           )}
         </section>
       </div>
