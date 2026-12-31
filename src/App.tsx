@@ -1,6 +1,7 @@
 import { OrbitControls } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useLayoutEffect, useState } from 'react';
+import { MathUtils, PerspectiveCamera } from 'three';
 import { Dick } from './Dick';
 import { createMotion, sendTo, type Motion } from './motion';
 import { Room } from './Room';
@@ -11,6 +12,25 @@ const POSTURE_MODES: PostureMode[] = ['auto', 'quadruped', 'biped'];
 function describe({ station, arrived, posture }: Motion) {
   const activity = !station ? 'idle' : arrived ? `at ${station}` : `walking to ${station}`;
   return `${activity} · ${posture}`;
+}
+
+const CAMERA_FOV = 42;
+const MIN_ROOM_ASPECT = 1.35;
+
+/** Widens the vertical FOV on narrow screens so the full room width stays in view. */
+function FitRoomWidth() {
+  const camera = useThree((state) => state.camera);
+  const aspect = useThree((state) => state.size.width / state.size.height);
+
+  useLayoutEffect(() => {
+    if (!(camera instanceof PerspectiveCamera)) return;
+    const halfHeight = Math.tan(MathUtils.degToRad(CAMERA_FOV / 2));
+    const widen = Math.max(1, MIN_ROOM_ASPECT / aspect);
+    camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight * widen));
+    camera.updateProjectionMatrix();
+  }, [camera, aspect]);
+
+  return null;
 }
 
 function StatusReporter({ motion, onChange }: { motion: Motion; onChange: (s: string) => void }) {
@@ -26,7 +46,7 @@ export function App() {
 
   return (
     <>
-      <Canvas shadows dpr={[1, 2]} camera={{ position: [2.6, 4.6, 9.2], fov: 42 }}>
+      <Canvas shadows dpr={[1, 2]} camera={{ position: [2.6, 4.6, 9.2], fov: CAMERA_FOV }}>
         <color attach="background" args={['#f6dfc3']} />
         <hemisphereLight args={['#fff4e0', '#b07a50', 1.5]} />
         <directionalLight
@@ -42,6 +62,7 @@ export function App() {
           shadow-camera-top={7}
           shadow-camera-bottom={-7}
         />
+        <FitRoomWidth />
         <Room />
         <Dick motion={motion} mode={mode} />
         <StatusReporter motion={motion} onChange={setStatus} />
