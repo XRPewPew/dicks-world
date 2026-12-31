@@ -1,6 +1,6 @@
 import { RoundedBox } from '@react-three/drei';
-import type { ReactNode } from 'react';
 import type { LightingState } from './lighting';
+import { MerchGallery } from './MerchGallery';
 import { BED, BED_HEADING } from './world';
 
 type Vec3 = [number, number, number];
@@ -210,8 +210,7 @@ function Rug() {
   );
 }
 
-/** Pass a plane as `children` to hang brand art; the opening is 1.2 x 1.6. */
-function PosterFrame({ children }: { children?: ReactNode }) {
+function PosterFrame({ isDark }: { isDark: boolean }) {
   return (
     <group name="poster" position={[-2.3, 2.5, -3.97]}>
       <Box size={[1.4, 1.8, 0.06]} position={[0, 0, 0]} color={WOOD_DARK} />
@@ -219,7 +218,7 @@ function PosterFrame({ children }: { children?: ReactNode }) {
         <planeGeometry args={[1.2, 1.6]} />
         <meshStandardMaterial color="#f4e6cd" />
       </mesh>
-      <group position={[0, 0, 0.04]}>{children}</group>
+      <MerchGallery isDark={isDark} />
     </group>
   );
 }
@@ -251,7 +250,7 @@ export function Room({ lighting }: { lighting: LightingState }) {
       <Desk lighting={lighting} />
       <Bed />
       <Rug />
-      <PosterFrame />
+      <PosterFrame isDark={lighting.isDark} />
       <Plant />
       <RoundedBox castShadow args={[0.7, 0.5, 0.22]} radius={0.09} position={[3.9, 0.5, 0.5]} rotation-y={-0.75}>
         <meshStandardMaterial color="#e0a02f" />

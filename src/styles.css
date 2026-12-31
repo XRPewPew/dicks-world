@@ -280,6 +280,99 @@ h1.is-dark-scene {
   color: #9a4f26;
 }
 
+.merch-poster {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+  width: 232px;
+  height: 312px;
+  padding: 13px 12px 10px;
+  border: 2px solid #bf9462;
+  background: #f4dec0;
+  color: #572f23;
+  text-align: center;
+  pointer-events: auto;
+  transition: filter 600ms ease;
+}
+
+.merch-poster.is-dark-scene {
+  filter: brightness(0.72) saturate(0.82);
+}
+
+.merch-poster-heading {
+  display: grid;
+}
+
+.merch-poster-heading span {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}
+
+.merch-poster-heading strong {
+  font: bold 33px/1.05 Georgia, serif;
+}
+
+.merch-poster-gallery {
+  position: relative;
+  border-block: 1px solid #c79e74;
+  background: radial-gradient(ellipse at center, #fae8cb, #e9c69d);
+}
+
+.merch-poster-slide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  font: bold 21px/1.2 Georgia, serif;
+  opacity: 0;
+  animation: merch-poster-fade 18s ease-in-out infinite;
+}
+
+.merch-poster-slide svg {
+  width: 194px;
+  height: 143px;
+}
+
+@keyframes merch-poster-fade {
+  0%, 30% { opacity: 1; }
+  33.333%, 96.667% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+.merch-poster a {
+  justify-self: center;
+  padding: 4px 7px;
+  color: #663b2b;
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  touch-action: manipulation;
+}
+
+.merch-poster a:hover,
+.merch-poster a:focus-visible {
+  color: #8a3d2d;
+}
+
+.merch-poster:hover .merch-poster-slide,
+.merch-poster:focus-within .merch-poster-slide {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .merch-poster-slide {
+    animation: none;
+  }
+
+  .merch-poster-slide:first-child {
+    opacity: 1;
+  }
+}
+
 @media (max-width: 600px) {
   h1 {
     font-size: 20px;
