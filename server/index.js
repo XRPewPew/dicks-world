@@ -1,3 +1,5 @@
+import './env.js';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -5,6 +7,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { addDiaryEntry, getDiaryEntries, getDogState, updateDogState } from './db.js';
 
 const port = Number(process.env.PORT) || 3001;
+const adminApiToken = process.env.ADMIN_API_TOKEN?.trim() || '';
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 
 const app = express();
@@ -12,6 +15,26 @@ app.use(express.json());
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
+
+function tokensMatch(provided, expected) {
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function requireAdminToken(req, res, next) {
+  if (!adminApiToken) return next();
+
+  const authHeader = req.get('authorization');
+  const bearerMatch = authHeader?.match(/^Bearer\s+(.+)$/i);
+  const provided = bearerMatch?.[1]?.trim() || req.get('x-api-key')?.trim() || '';
+
+  if (!provided || !tokensMatch(provided, adminApiToken)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  return next();
+}
 
 function broadcast(payload) {
   const message = JSON.stringify(payload);
@@ -48,15 +71,15 @@ function handleUpdateState(req, res, next) {
   }
 }
 
-app.patch('/api/state', handleUpdateState);
-app.put('/api/state', handleUpdateState);
+app.patch('/api/state', requireAdminToken, handleUpdateState);
+app.put('/api/state', requireAdminToken, handleUpdateState);
 
 app.get('/api/diary', (req, res) => {
   const limit = req.query.limit ?? 10;
   res.json({ entries: getDiaryEntries(limit) });
 });
 
-app.post('/api/diary', (req, res, next) => {
+app.post('/api/diary', requireAdminToken, (req, res, next) => {
   try {
     const entry = addDiaryEntry(req.body);
     broadcast({ type: 'diary', entry });
@@ -75,4 +98,9 @@ app.use((err, _req, res, _next) => {
 
 server.listen(port, () => {
   console.log(`Dick's World server listening on http://localhost:${port}`);
+  if (!adminApiToken) {
+    console.warn(
+      'WARNING: ADMIN_API_TOKEN is unset — write endpoints (PATCH/PUT /api/state, POST /api/diary) are unauthenticated.',
+    );
+  }
 });

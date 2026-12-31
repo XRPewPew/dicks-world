@@ -24,7 +24,9 @@ npm start       # app, API, and WS on http://localhost:3001 (override with PORT,
 - `PATCH /api/state` (or `PUT /api/state`): updates any subset of state fields, persists to SQLite, and broadcasts live over `/ws`
 - `GET /api/diary`: returns the latest diary entries (default `limit=10`)
 - `POST /api/diary`: appends a diary entry (`entry`, optional `mood`) and broadcasts it over `/ws`
-- `WS /ws`: pushes initial state on connect and broadcasts `{ type: "state", state }` and `{ type: "diary", entry }` updates to all viewers
+- `WS /ws`: pushes initial state and recent diary entries on connect and broadcasts `{ type: "state", state }` and `{ type: "diary", entry }` updates to all viewers
+
+Set `ADMIN_API_TOKEN` in `.env` (see `.env.example`) to protect write endpoints (`PATCH/PUT /api/state`, `POST /api/diary`) via `Authorization: Bearer <token>` or `x-api-key: <token>`. When unset in local dev, writes are allowed with a startup warning; `GET` endpoints and `/ws` are always public.
 
 ## Layout
 
