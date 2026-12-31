@@ -118,14 +118,12 @@ function rateLimitMessages(req, res, next) {
   }
 
   timestamps.push(now);
+  messageBuckets.delete(key);
   messageBuckets.set(key, timestamps);
 
   if (messageBuckets.size > MESSAGE_TRACKER_MAX_KEYS) {
-    for (const [k, list] of messageBuckets) {
-      if (list.every((ts) => now - ts >= MESSAGE_WINDOW_MS)) {
-        messageBuckets.delete(k);
-      }
-    }
+    const oldestKey = messageBuckets.keys().next().value;
+    if (oldestKey !== undefined) messageBuckets.delete(oldestKey);
   }
   return next();
 }
