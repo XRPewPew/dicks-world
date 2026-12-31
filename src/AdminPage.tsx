@@ -223,7 +223,9 @@ export function AdminPage() {
             }
           : prev,
       );
-      setReplyDrafts((prev) => ({ ...prev, [id]: updated.admin_reply }));
+      if (patch.admin_reply !== undefined) {
+        setReplyDrafts((prev) => ({ ...prev, [id]: updated.admin_reply }));
+      }
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Update failed');
     } finally {
