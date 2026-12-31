@@ -13,7 +13,6 @@ interface VisitorMessage {
 }
 
 interface AdminOverview {
-  auth_required: boolean;
   soul: string;
   prompt_notes: string;
   prompt_notes_updated_at: string;
@@ -79,6 +78,13 @@ export function AdminPage() {
       setAuthError('');
       try {
         const res = await apiFetch('/api/admin/overview', {}, overrideToken);
+        if (res.status === 503) {
+          setNeedsAuth(true);
+          setOverview(null);
+          const data = await res.json().catch(() => null);
+          setAuthError(data?.error || 'Admin console unavailable (503).');
+          return false;
+        }
         if (res.status === 401) {
           setNeedsAuth(true);
           setOverview(null);
@@ -365,11 +371,7 @@ export function AdminPage() {
         <header className="admin-header">
           <div>
             <h1>Dick's World · Admin</h1>
-            <p className="admin-muted">
-              {overview.auth_required
-                ? 'Protected by ADMIN_API_TOKEN'
-                : 'Local dev mode (ADMIN_API_TOKEN unset)'}
-            </p>
+            <p className="admin-muted">Protected by ADMIN_API_TOKEN</p>
           </div>
           <div className="admin-header-actions">
             <button
@@ -386,11 +388,9 @@ export function AdminPage() {
             <a href="/" className="admin-btn">
               Living Room
             </a>
-            {overview.auth_required && (
-              <button type="button" className="admin-btn" onClick={handleSignOut}>
-                Sign out
-              </button>
-            )}
+            <button type="button" className="admin-btn" onClick={handleSignOut}>
+              Sign out
+            </button>
           </div>
         </header>
 

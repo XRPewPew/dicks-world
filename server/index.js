@@ -64,6 +64,12 @@ export function createAppServer({
   const requireAdminToken = createAdminAuthMiddleware(normalizedAdminToken);
 
   const app = express();
+  app.use('/api/admin', (req, res, next) => {
+    if (!normalizedAdminToken) {
+      return res.status(503).json({ error: 'ADMIN_API_TOKEN is not configured.' });
+    }
+    return requireAdminToken(req, res, next);
+  });
   app.use(express.json());
 
   const server = http.createServer(app);
@@ -190,10 +196,10 @@ export function createAppServer({
     }
   });
 
-  app.get('/api/admin/overview', requireAdminToken, (_req, res) => {
+  app.get('/api/admin/overview', (_req, res) => {
     const notes = getPromptNotes();
     res.json({
-      auth_required: Boolean(normalizedAdminToken),
+      auth_required: true,
       soul: readSoul({ logger }),
       prompt_notes: notes.value,
       prompt_notes_updated_at: notes.updated_at,
@@ -205,7 +211,7 @@ export function createAppServer({
     });
   });
 
-  app.put('/api/admin/prompt-notes', requireAdminToken, (req, res, next) => {
+  app.put('/api/admin/prompt-notes', (req, res, next) => {
     try {
       const saved = setPromptNotes(req.body?.value);
       res.json({
@@ -218,14 +224,14 @@ export function createAppServer({
     }
   });
 
-  app.get('/api/admin/messages', requireAdminToken, (req, res) => {
+  app.get('/api/admin/messages', (req, res) => {
     res.json({
       messages: listMessages(req.query.limit, req.query.offset),
       total: countMessages(),
     });
   });
 
-  app.patch('/api/admin/messages/:id', requireAdminToken, (req, res, next) => {
+  app.patch('/api/admin/messages/:id', (req, res, next) => {
     try {
       const message = updateMessage(req.params.id, req.body);
       res.json(message);
@@ -234,7 +240,7 @@ export function createAppServer({
     }
   });
 
-  app.delete('/api/admin/messages/:id', requireAdminToken, (req, res, next) => {
+  app.delete('/api/admin/messages/:id', (req, res, next) => {
     try {
       deleteMessage(req.params.id);
       res.status(204).end();
@@ -243,7 +249,7 @@ export function createAppServer({
     }
   });
 
-  app.post('/api/admin/heartbeat', requireAdminToken, async (_req, res, next) => {
+  app.post('/api/admin/heartbeat', async (_req, res, next) => {
     try {
       const result = await executeAndBroadcastHeartbeat();
       res.json({
@@ -314,7 +320,7 @@ if (isMainModule) {
     }
     if (!adminApiToken) {
       console.warn(
-        'WARNING: ADMIN_API_TOKEN is unset — write endpoints, /api/trigger-heartbeat, and /api/admin/* are unauthenticated.',
+        'WARNING: ADMIN_API_TOKEN is unset — /api/admin/* is unavailable; other write endpoints are unauthenticated.',
       );
     }
   });
