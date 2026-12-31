@@ -36,7 +36,9 @@ Password-protected via `ADMIN_API_TOKEN` in `.env` (see `.env.example`), backing
 - **Inbox / Mailbox**: view all visitor messages, mark read/unread, delete spam, and reply/flag for Dick's next heartbeat
 - **Controls**: trigger a heartbeat immediately (`POST /api/admin/heartbeat`) and inspect Dick's latest state and raw diary log
 
-Set `ADMIN_API_TOKEN` in `.env` to protect write endpoints (`PATCH/PUT /api/state`, `POST /api/diary`, `/api/admin/*`) via `Authorization: Bearer <token>` or `x-api-key: <token>`. When unset in local dev, writes are allowed with a startup warning; `GET` endpoints and `/ws` are always public.
+All `/api/admin/*` endpoints require `ADMIN_API_TOKEN` via `Authorization: Bearer <token>` or `x-api-key: <token>`. If the token is unset or blank, these endpoints return `503` and the admin console remains locked.
+
+The same token protects `PATCH/PUT /api/state`, `POST /api/diary`, and `POST /api/trigger-heartbeat` when configured. When unset for local development, those non-admin writes remain allowed with a startup warning; public read endpoints and `/ws` remain public.
 
 ## Layout
 
