@@ -45,7 +45,8 @@ The same token protects `PATCH/PUT /api/state`, `POST /api/diary`, and `POST /ap
 - `src/world.ts`: station positions and headings (`bed`, `desk`, `window`)
 - `src/motion.ts`: walking, turning, placement, and posture state
 - `src/Dick.tsx`: Dick's model and animation
-- `src/Room.tsx`: the room; pass art to `PosterFrame` to fill the wall poster
+- `src/Room.tsx`: the room and its framed wall poster
+- `src/MerchGallery.tsx`: the wall poster's rotating Dick merch illustrations and shop link
 - `src/useDogSync.ts`: initial fetch and WebSocket sync hook
 - `src/Hud.tsx`: status HUD (mood, energy bar, action, toggleable Diary panel, merch footer)
 - `server/db.js`: SQLite schema (`dog_state`, `diary`), seeding, and queries
