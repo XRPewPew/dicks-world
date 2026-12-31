@@ -15,6 +15,7 @@ import {
 const defaultSoulPath = fileURLToPath(new URL('../SOUL.md', import.meta.url));
 
 export const DEFAULT_HEARTBEAT_INTERVAL_MS = 300_000;
+export const MAX_HEARTBEAT_INTERVAL_MS = 2_147_483_647;
 export const DEFAULT_LLM_TIMEOUT_MS = 30_000;
 export const LOW_ENERGY_THRESHOLD = 20;
 export const MIN_ENERGY_DELTA = -15;
@@ -410,7 +411,7 @@ export function parseHeartbeatIntervalMs(raw = process.env.HEARTBEAT_INTERVAL_MS
   if (!Number.isFinite(parsed) || parsed <= 0) {
     return DEFAULT_HEARTBEAT_INTERVAL_MS;
   }
-  return Math.floor(parsed);
+  return Math.min(MAX_HEARTBEAT_INTERVAL_MS, Math.max(1, Math.floor(parsed)));
 }
 
 export function startHeartbeatScheduler({

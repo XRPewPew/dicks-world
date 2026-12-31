@@ -9,6 +9,7 @@ const { addMessage, getDiaryEntries, getDogState, getFlaggedMessages, updateDogS
 const {
   DEFAULT_HEARTBEAT_INTERVAL_MS,
   FALLBACK_SOUL,
+  MAX_HEARTBEAT_INTERVAL_MS,
   applyHeartbeatGuardrails,
   clampEnergy,
   decideFallbackHeartbeat,
@@ -472,11 +473,12 @@ describe('POST /api/trigger-heartbeat auth and WebSocket broadcast', () => {
 });
 
 describe('Heartbeat scheduler configuration', () => {
-  it('parses HEARTBEAT_INTERVAL_MS with 300000ms default', () => {
+  it('parses HEARTBEAT_INTERVAL_MS with 300000ms default and clamps to Node timer limit', () => {
     assert.equal(parseHeartbeatIntervalMs(undefined), DEFAULT_HEARTBEAT_INTERVAL_MS);
     assert.equal(parseHeartbeatIntervalMs('not-a-number'), DEFAULT_HEARTBEAT_INTERVAL_MS);
     assert.equal(parseHeartbeatIntervalMs('-100'), DEFAULT_HEARTBEAT_INTERVAL_MS);
     assert.equal(parseHeartbeatIntervalMs('60000'), 60000);
+    assert.equal(parseHeartbeatIntervalMs(String(30 * 24 * 60 * 60 * 1000)), MAX_HEARTBEAT_INTERVAL_MS);
   });
 
   it('fires scheduled ticks and stops cleanly', async () => {
