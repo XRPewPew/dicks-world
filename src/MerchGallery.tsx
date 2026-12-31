@@ -70,14 +70,14 @@ export function MerchGallery({ isDark }: { isDark: boolean }) {
   return (
     <Html transform occlude portal={portal} distanceFactor={2} position={[0, 0, 0.045]} pointerEvents="none" zIndexRange={[8, 0]}>
       <div className={`merch-poster${isDark ? ' is-dark-scene' : ''}`}>
-        <div aria-hidden="true" className="merch-poster-heading">
+        <div className="merch-poster-heading">
           <span>DICK'S WORLD</span>
           <strong>Closet Picks</strong>
         </div>
-        <div className="merch-poster-gallery" aria-hidden="true">
+        <div className="merch-poster-gallery">
           {MERCH.map(({ name, Art }, index) => (
             <div key={name} className="merch-poster-slide" style={{ animationDelay: `-${((MERCH.length - index) % MERCH.length) * 6}s` }}>
-              <svg viewBox="0 0 212 156">
+              <svg viewBox="0 0 212 156" aria-hidden="true">
                 <ellipse cx="106" cy="143" rx="69" ry="7" fill="#b88356" opacity=".24" />
                 <Art />
               </svg>
