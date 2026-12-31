@@ -68,7 +68,6 @@ const ROUTINE = [
 export function runHeartbeat() {
   const current = getDogState();
   const prompt = buildHeartbeatPrompt();
-  const notes = getPromptNotes().value.trim();
   const flagged = getFlaggedMessages();
 
   let nextStep;
@@ -80,9 +79,7 @@ export function runHeartbeat() {
       mood: 'intrigued',
       action: `Reading mail from ${first.sender}`,
       energy: Math.max(0, Math.min(100, current.energy - 5)),
-      entry: first.admin_reply
-        ? `Read a note from ${first.sender} at the desk — ${first.admin_reply}`
-        : `Read a message from ${first.sender} at the desk: "${first.body.slice(0, 110)}"`,
+      entry: `Checked the mailbox at the desk and read a note from ${first.sender}.`,
     };
   } else if (current.energy <= 25) {
     const rest = ROUTINE[2];
@@ -97,14 +94,13 @@ export function runHeartbeat() {
   } else {
     const idx = ROUTINE.findIndex((item) => item.location === current.location);
     const chosen = ROUTINE[(idx + 1) % ROUTINE.length];
-    const noteHint = notes ? ` (${notes.split('\n')[0].slice(0, 70)})` : '';
     nextStep = {
       location: chosen.location,
       posture: chosen.posture,
       mood: chosen.mood,
       action: chosen.action,
       energy: Math.max(0, Math.min(100, current.energy + chosen.energyDelta)),
-      entry: `${chosen.entry}${noteHint}`,
+      entry: chosen.entry,
     };
   }
 
