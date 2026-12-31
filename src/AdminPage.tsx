@@ -178,20 +178,26 @@ export function AdminPage() {
         diary: DiaryEntry[];
         messages: VisitorMessage[];
         messages_total: number;
+        processedMessageIds: number[];
         prompt: string;
       };
-      setOverview((prev) =>
-        prev
-          ? {
-              ...prev,
-              state: data.state,
-              diary: data.diary,
-              messages: data.messages,
-              messages_total: data.messages_total,
-              effective_prompt: data.prompt,
-            }
-          : prev,
-      );
+      const processed = new Set(data.processedMessageIds ?? []);
+      setOverview((prev) => {
+        if (!prev) return prev;
+        const existingUpdated = prev.messages.map((m) =>
+          processed.has(m.id) ? { ...m, flagged_for_heartbeat: false, is_read: true } : m,
+        );
+        const existingIds = new Set(existingUpdated.map((m) => m.id));
+        const newlyArrived = data.messages.filter((m) => !existingIds.has(m.id));
+        return {
+          ...prev,
+          state: data.state,
+          diary: data.diary,
+          messages: [...newlyArrived, ...existingUpdated],
+          messages_total: data.messages_total,
+          effective_prompt: data.prompt,
+        };
+      });
       setNotice(
         `Heartbeat ran — Dick is now ${data.state.mood} at ${data.state.location} (${data.state.energy}% energy).`,
       );
