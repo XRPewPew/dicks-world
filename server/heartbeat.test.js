@@ -359,6 +359,62 @@ describe('POST /api/trigger-heartbeat auth and WebSocket broadcast', () => {
       await srv.close();
     }
   });
+
+  it('serializes concurrent heartbeats so manual triggers do not overwrite scheduled progress', async () => {
+    updateDogState({ location: 'bed', posture: 'quadruped', energy: 80, mood: 'cozy', action: 'Resting' });
+
+    let callCount = 0;
+    const slowFetch = async () => {
+      const myCall = ++callCount;
+      await new Promise((resolve) => setTimeout(resolve, myCall === 1 ? 60 : 10));
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    nextLocation: myCall === 1 ? 'desk' : 'window',
+                    posture: 'biped',
+                    action: `Action ${myCall}`,
+                    newMood: 'focused',
+                    diaryEntry: `Completed heartbeat ${myCall}.`,
+                    energyDelta: -10,
+                  }),
+                },
+              },
+            ],
+          };
+        },
+      };
+    };
+
+    const srv = await startTestServer({
+      adminApiToken: '',
+      heartbeatOptions: {
+        apiKey: 'test-key',
+        baseUrl: 'https://openrouter.ai/api/v1',
+        model: 'qwen/qwen3.8-27b:free',
+        fetchImpl: slowFetch,
+      },
+    });
+
+    try {
+      const scheduledPromise = srv.executeAndBroadcastHeartbeat();
+      const manualPromise = fetch(`${srv.baseUrl}/api/trigger-heartbeat`, { method: 'POST' }).then(
+        (r) => r.json(),
+      );
+
+      const [first, second] = await Promise.all([scheduledPromise, manualPromise]);
+      assert.equal(first.state.energy, 70);
+      assert.equal(second.state.energy, 60);
+      assert.equal(getDogState().energy, 60);
+    } finally {
+      await srv.close();
+    }
+  });
 });
 
 describe('Heartbeat scheduler configuration', () => {

@@ -78,15 +78,29 @@ export function createAppServer({
     }
   }
 
-  async function executeAndBroadcastHeartbeat(overrides = {}) {
-    const result = await runHeartbeat({
-      ...heartbeatOptions,
-      ...overrides,
-      logger,
-    });
-    broadcast({ type: 'state', state: result.state });
-    broadcast({ type: 'diary', entry: result.diaryEntry });
-    return result;
+  let heartbeatInFlight = false;
+  let heartbeatQueue = Promise.resolve();
+
+  function executeAndBroadcastHeartbeat(overrides = {}) {
+    const run = async () => {
+      heartbeatInFlight = true;
+      try {
+        const result = await runHeartbeat({
+          ...heartbeatOptions,
+          ...overrides,
+          logger,
+        });
+        broadcast({ type: 'state', state: result.state });
+        broadcast({ type: 'diary', entry: result.diaryEntry });
+        return result;
+      } finally {
+        heartbeatInFlight = false;
+      }
+    };
+
+    const next = heartbeatQueue.then(run, run);
+    heartbeatQueue = next.catch(() => {});
+    return next;
   }
 
   wss.on('connection', (ws) => {
@@ -257,7 +271,15 @@ export function createAppServer({
   const scheduler = enableScheduler
     ? startHeartbeatScheduler({
         intervalMs: heartbeatIntervalMs,
-        onTick: () => executeAndBroadcastHeartbeat(),
+        onTick: () => {
+          if (heartbeatInFlight) {
+            logger.warn(
+              'Skipping scheduled heartbeat tick because a heartbeat is already running.',
+            );
+            return Promise.resolve();
+          }
+          return executeAndBroadcastHeartbeat();
+        },
         logger,
       })
     : null;
