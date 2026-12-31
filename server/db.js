@@ -103,9 +103,16 @@ export function getDogState() {
   return selectStateStmt.get();
 }
 
-export function updateDogState(patch = {}) {
+const STATE_FIELDS = ['location', 'posture', 'action', 'mood', 'energy'];
+
+export function updateDogState(patch) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     throw validationError('Request body must be a JSON object');
+  }
+  if (!STATE_FIELDS.some((field) => patch[field] !== undefined)) {
+    throw validationError(
+      `Request body must include at least one of: ${STATE_FIELDS.join(', ')}`,
+    );
   }
 
   const current = getDogState();
@@ -153,7 +160,7 @@ export function getDiaryEntries(limit = 10) {
   return selectDiaryStmt.all(clamped);
 }
 
-export function addDiaryEntry(body = {}) {
+export function addDiaryEntry(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw validationError('Request body must be a JSON object');
   }
