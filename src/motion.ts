@@ -55,6 +55,22 @@ export function createMotion(): Motion {
 
 const distanceTo = (m: Motion, [x, z]: Point) => Math.hypot(x - m.x, z - m.z);
 
+export function placeAt(m: Motion, station: StationId, posture: Posture) {
+  const { spot, heading } = STATIONS[station];
+  const upright = posture === 'biped' ? 1 : 0;
+  const reach = REAR_UP_STEP * upright;
+  m.x = spot[0] + Math.sin(heading) * reach;
+  m.z = spot[1] + Math.cos(heading) * reach;
+  m.heading = heading;
+  m.station = station;
+  m.waypoints = [];
+  m.arrived = true;
+  m.posture = posture;
+  m.postureProgress = upright;
+  m.upright = upright;
+  m.stride = 0;
+}
+
 export function sendTo(m: Motion, station: StationId) {
   const inBed = distanceTo(m, BED.center) < BED.radius;
   const crossesBedEdge = inBed !== (station === 'bed');

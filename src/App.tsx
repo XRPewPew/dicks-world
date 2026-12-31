@@ -1,18 +1,13 @@
 import { OrbitControls } from '@react-three/drei';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useLayoutEffect, useState } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MathUtils, PerspectiveCamera } from 'three';
 import { Dick } from './Dick';
-import { createMotion, sendTo, type Motion } from './motion';
+import { Hud } from './Hud';
+import { createMotion, placeAt, sendTo } from './motion';
 import { Room } from './Room';
-import { STATION_IDS, type PostureMode, type StationId } from './world';
-
-const POSTURE_MODES: PostureMode[] = ['auto', 'quadruped', 'biped'];
-
-function describe({ station, arrived, posture }: Motion) {
-  const activity = !station ? 'idle' : arrived ? `at ${station}` : `walking to ${station}`;
-  return `${activity} · ${posture}`;
-}
+import { useDogSync } from './useDogSync';
+import { isStationId } from './world';
 
 const CAMERA_FOV = 42;
 const MIN_ROOM_ASPECT = 1.35;
@@ -33,16 +28,23 @@ function FitRoomWidth() {
   return null;
 }
 
-function StatusReporter({ motion, onChange }: { motion: Motion; onChange: (s: string) => void }) {
-  useFrame(() => onChange(describe(motion)));
-  return null;
-}
-
 export function App() {
   const [motion] = useState(createMotion);
-  const [target, setTarget] = useState<StationId | null>(null);
-  const [mode, setMode] = useState<PostureMode>('auto');
-  const [status, setStatus] = useState(() => describe(motion));
+  const initializedRef = useRef(false);
+  const { dogState, diary, connected } = useDogSync();
+
+  useEffect(() => {
+    if (!dogState || !isStationId(dogState.location)) return;
+
+    if (!initializedRef.current) {
+      placeAt(motion, dogState.location, dogState.posture);
+      initializedRef.current = true;
+    } else if (motion.station !== dogState.location) {
+      sendTo(motion, dogState.location);
+    }
+  }, [dogState, motion]);
+
+  const posture = dogState?.posture ?? 'quadruped';
 
   return (
     <>
@@ -64,8 +66,7 @@ export function App() {
         />
         <FitRoomWidth />
         <Room />
-        <Dick motion={motion} mode={mode} />
-        <StatusReporter motion={motion} onChange={setStatus} />
+        <Dick motion={motion} mode={posture} />
         <OrbitControls
           makeDefault
           target={[-0.3, 1.1, -0.6]}
@@ -80,32 +81,7 @@ export function App() {
       </Canvas>
 
       <h1>Dick's World</h1>
-      <section className="debug" aria-label="Debug controls">
-        <div role="group" aria-label="Walk to">
-          <span>Walk to</span>
-          {STATION_IDS.map((id) => (
-            <button
-              key={id}
-              aria-pressed={target === id}
-              onClick={() => {
-                sendTo(motion, id);
-                setTarget(id);
-              }}
-            >
-              {id}
-            </button>
-          ))}
-        </div>
-        <div role="group" aria-label="Posture">
-          <span>Posture</span>
-          {POSTURE_MODES.map((option) => (
-            <button key={option} aria-pressed={mode === option} onClick={() => setMode(option)}>
-              {option}
-            </button>
-          ))}
-        </div>
-        <output>{status}</output>
-      </section>
+      <Hud dogState={dogState} diary={diary} connected={connected} />
     </>
   );
 }
