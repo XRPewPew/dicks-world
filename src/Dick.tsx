@@ -51,7 +51,7 @@ function Leg({ refs, position }: { refs: LegRefs; position: [number, number, num
 
 function Head({ refs }: { refs: { head: GroupRef; leftEar: GroupRef; rightEar: GroupRef } }) {
   return (
-    <group ref={refs.head} position={[0, 0.3, TORSO_LENGTH + 0.12]}>
+    <group ref={refs.head}>
       <mesh castShadow scale={[0.95, 0.95, 1.1]}>
         <sphereGeometry args={[0.23, 14, 10]} />
         <meshStandardMaterial color={COAT} flatShading />
@@ -96,6 +96,7 @@ export function Dick({ motion, mode }: { motion: Motion; mode: PostureMode }) {
   const lean = useRef<Group>(null);
   const torso = useRef<Group>(null);
   const tail = useRef<Group>(null);
+  const neck = useRef<Group>(null);
   const head = useRef<Group>(null);
   const leftEar = useRef<Group>(null);
   const rightEar = useRef<Group>(null);
@@ -137,6 +138,10 @@ export function Dick({ motion, mode }: { motion: Motion; mode: PostureMode }) {
     poseFrontLeg(frontLeft, phase + Math.PI, Math.sin(time * 3.1));
     poseFrontLeg(frontRight, phase, Math.sin(time * 2.3 + 1.4));
 
+    // The neck rises from his back on all fours, but continues the spine when upright.
+    neck.current!.position.set(0, lerp(0.12, -0.01, upright), TORSO_LENGTH + lerp(0.03, 0.2, upright));
+    neck.current!.rotation.x = lerp(0.45, Math.PI / 2, upright);
+    head.current!.position.set(0, lerp(0.3, -0.06, upright), TORSO_LENGTH + lerp(0.12, 0.46, upright));
     head.current!.rotation.set(
       pitch + Math.sin(time * 1.3) * 0.05 + Math.sin(phase * 2) * 0.03 * stride,
       Math.sin(time * 0.7) * 0.22 * (1 - stride),
@@ -172,7 +177,7 @@ export function Dick({ motion, mode }: { motion: Motion; mode: PostureMode }) {
               <capsuleGeometry args={[0.2, TORSO_LENGTH - 0.2, 6, 16]} />
               <meshStandardMaterial color={TAN} flatShading />
             </mesh>
-            <group position={[0, 0.12, TORSO_LENGTH + 0.03]} rotation-x={0.45}>
+            <group ref={neck}>
               <mesh castShadow>
                 <capsuleGeometry args={[0.15, 0.2, 4, 12]} />
                 <meshStandardMaterial color={COAT} flatShading />
