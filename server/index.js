@@ -31,6 +31,7 @@ wss.on('connection', (ws) => {
     console.error('WebSocket client error:', err.message);
   });
   ws.send(JSON.stringify({ type: 'state', state: getDogState() }));
+  ws.send(JSON.stringify({ type: 'diary_list', entries: getDiaryEntries(10) }));
 });
 
 app.get('/api/health', (_req, res) => {

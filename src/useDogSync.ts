@@ -20,7 +20,8 @@ export interface DiaryEntry {
 
 type ServerMessage =
   | { type: 'state'; state: DogState }
-  | { type: 'diary'; entry: DiaryEntry };
+  | { type: 'diary'; entry: DiaryEntry }
+  | { type: 'diary_list'; entries: DiaryEntry[] };
 
 const DIARY_LIMIT = 10;
 const RECONNECT_MS = 2000;
@@ -74,6 +75,8 @@ export function useDogSync() {
           const msg = JSON.parse(String(event.data)) as ServerMessage;
           if (msg.type === 'state' && msg.state) {
             setDogState(msg.state);
+          } else if (msg.type === 'diary_list' && Array.isArray(msg.entries)) {
+            setDiary(msg.entries.slice(0, DIARY_LIMIT));
           } else if (msg.type === 'diary' && msg.entry) {
             setDiary((prev) => {
               const deduped = prev.filter((item) => item.id !== msg.entry.id);
