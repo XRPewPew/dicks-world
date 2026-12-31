@@ -85,7 +85,12 @@ export function MerchGallery({ isDark }: { isDark: boolean }) {
             </div>
           ))}
         </div>
-        <a href="https://ilovedick.fun" target="_blank" rel="noopener noreferrer">
+        <a
+          href="https://ilovedick.fun"
+          target="_blank"
+          rel="noopener noreferrer"
+          onContextMenu={(event) => event.stopPropagation()}
+        >
           Shop Dick's Closet
         </a>
       </div>
