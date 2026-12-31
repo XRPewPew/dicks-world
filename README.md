@@ -25,6 +25,7 @@ npm start       # app, API, and WS on http://localhost:3001 (override with PORT,
 - `GET /api/diary`: returns the latest diary entries (default `limit=10`)
 - `POST /api/diary`: appends a diary entry (`entry`, optional `mood`) and broadcasts it over `/ws`
 - `POST /api/messages`: submits a visitor message (`sender`, `body`) to Dick's mailbox
+- `POST /api/trigger-heartbeat`: manually runs one autonomous heartbeat tick (protected by `ADMIN_API_TOKEN`)
 - `WS /ws`: pushes initial state and recent diary entries on connect and broadcasts `{ type: "state", state }` and `{ type: "diary", entry }` updates to all viewers
 
 ## Admin Console (`/admin`)

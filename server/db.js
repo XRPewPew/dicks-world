@@ -419,13 +419,25 @@ const markHandledStmt = db.prepare(
   'UPDATE messages SET flagged_for_heartbeat = 0, is_read = 1, updated_at = ? WHERE id = ?',
 );
 
-export function markMessagesHandled(ids) {
-  if (!ids.length) return;
+const markHandledIfUnchangedStmt = db.prepare(
+  'UPDATE messages SET flagged_for_heartbeat = 0, is_read = 1, updated_at = ? WHERE id = ? AND flagged_for_heartbeat = 1 AND admin_reply = ?',
+);
+
+export function markMessagesHandled(items) {
+  if (!items.length) return [];
   const now = new Date().toISOString();
-  const tx = db.transaction((messageIds) => {
-    for (const id of messageIds) {
-      markHandledStmt.run(now, id);
+  const handledIds = [];
+  const tx = db.transaction((entries) => {
+    for (const entry of entries) {
+      if (entry && typeof entry === 'object') {
+        const result = markHandledIfUnchangedStmt.run(now, entry.id, entry.admin_reply);
+        if (result.changes > 0) handledIds.push(entry.id);
+      } else {
+        const result = markHandledStmt.run(now, entry);
+        if (result.changes > 0) handledIds.push(entry);
+      }
     }
   });
-  tx(ids);
+  tx(items);
+  return handledIds;
 }
