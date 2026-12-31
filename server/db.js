@@ -276,7 +276,8 @@ function serializeMessage(row) {
 const selectMessagesStmt = db.prepare(
   `SELECT id, sender, body, is_read, flagged_for_heartbeat, admin_reply, created_at, updated_at
    FROM messages
-   ORDER BY created_at DESC, id DESC`,
+   ORDER BY created_at DESC, id DESC
+   LIMIT ?`,
 );
 
 const selectFlaggedMessagesStmt = db.prepare(
@@ -308,8 +309,10 @@ const updateMessageStmt = db.prepare(
 
 const deleteMessageStmt = db.prepare('DELETE FROM messages WHERE id = ?');
 
-export function listMessages() {
-  return selectMessagesStmt.all().map(serializeMessage);
+export function listMessages(limit = 200) {
+  const parsed = Number.isFinite(Number(limit)) ? Math.floor(Number(limit)) : 200;
+  const clamped = Math.max(1, Math.min(500, parsed));
+  return selectMessagesStmt.all(clamped).map(serializeMessage);
 }
 
 export function getFlaggedMessages() {

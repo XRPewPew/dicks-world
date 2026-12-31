@@ -103,7 +103,34 @@ app.post('/api/diary', requireAdminToken, (req, res, next) => {
   }
 });
 
-app.post('/api/messages', (req, res, next) => {
+const MESSAGE_WINDOW_MS = 10 * 60 * 1000;
+const MESSAGE_MAX_PER_WINDOW = 5;
+const MESSAGE_TRACKER_MAX_KEYS = 2000;
+const messageBuckets = new Map();
+
+function rateLimitMessages(req, res, next) {
+  const now = Date.now();
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const timestamps = (messageBuckets.get(key) || []).filter((ts) => now - ts < MESSAGE_WINDOW_MS);
+
+  if (timestamps.length >= MESSAGE_MAX_PER_WINDOW) {
+    return res.status(429).json({ error: 'Too many messages. Please try again later.' });
+  }
+
+  timestamps.push(now);
+  messageBuckets.set(key, timestamps);
+
+  if (messageBuckets.size > MESSAGE_TRACKER_MAX_KEYS) {
+    for (const [k, list] of messageBuckets) {
+      if (list.every((ts) => now - ts >= MESSAGE_WINDOW_MS)) {
+        messageBuckets.delete(k);
+      }
+    }
+  }
+  return next();
+}
+
+app.post('/api/messages', rateLimitMessages, (req, res, next) => {
   try {
     const message = addMessage(req.body);
     res.status(201).json(message);
