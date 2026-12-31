@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 
 process.env.DB_PATH = ':memory:';
 
-const { getDiaryEntries, getDogState, updateDogState } = await import('./db.js');
+const { addMessage, getDiaryEntries, getDogState, getFlaggedMessages, updateDogState, updateMessage } = await import('./db.js');
 const {
   DEFAULT_HEARTBEAT_INTERVAL_MS,
   FALLBACK_SOUL,
@@ -257,6 +257,25 @@ describe('LLM heartbeat execution and deterministic fallback brain', () => {
     const fallbackLowEnergy = decideFallbackHeartbeat({ location: 'window', energy: 12 }, []);
     assert.equal(fallbackLowEnergy.nextLocation, 'bed');
     assert.equal(fallbackLowEnergy.posture, 'quadruped');
+  });
+
+  it('keeps flagged mail queued when a low-energy heartbeat rests instead of reading mail', async () => {
+    const msg = addMessage({ sender: 'Alice', body: 'Check the porch for treats!' });
+    updateMessage(msg.id, { flagged_for_heartbeat: true });
+    updateDogState({ location: 'window', posture: 'biped', energy: 10, mood: 'tired', action: 'Patrolling' });
+
+    const result = await runHeartbeat({
+      apiKey: '',
+      logger: createMockLogger(),
+    });
+
+    assert.equal(result.overridden, true);
+    assert.equal(result.state.location, 'bed');
+    assert.equal(result.state.posture, 'quadruped');
+    assert.deepEqual(result.processedMessageIds, []);
+    assert.ok(getFlaggedMessages().some((m) => m.id === msg.id));
+
+    updateMessage(msg.id, { flagged_for_heartbeat: false });
   });
 });
 
