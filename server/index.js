@@ -1,10 +1,24 @@
 import './env.js';
 import crypto from 'node:crypto';
 import http from 'node:http';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
-import { addDiaryEntry, getDiaryEntries, getDogState, updateDogState } from './db.js';
+import {
+  addDiaryEntry,
+  addMessage,
+  deleteMessage,
+  getAllDiaryEntries,
+  getDiaryEntries,
+  getDogState,
+  getPromptNotes,
+  listMessages,
+  setPromptNotes,
+  updateDogState,
+  updateMessage,
+} from './db.js';
+import { buildHeartbeatPrompt, readSoul, runHeartbeat } from './heartbeat.js';
 
 const port = Number(process.env.PORT) || 3001;
 const adminApiToken = process.env.ADMIN_API_TOKEN?.trim() || '';
@@ -89,7 +103,84 @@ app.post('/api/diary', requireAdminToken, (req, res, next) => {
   }
 });
 
+app.post('/api/messages', (req, res, next) => {
+  try {
+    const message = addMessage(req.body);
+    res.status(201).json(message);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/admin/overview', requireAdminToken, (_req, res) => {
+  const notes = getPromptNotes();
+  res.json({
+    auth_required: Boolean(adminApiToken),
+    soul: readSoul(),
+    prompt_notes: notes.value,
+    prompt_notes_updated_at: notes.updated_at,
+    effective_prompt: buildHeartbeatPrompt(),
+    state: getDogState(),
+    diary: getAllDiaryEntries(100),
+    messages: listMessages(),
+  });
+});
+
+app.put('/api/admin/prompt-notes', requireAdminToken, (req, res, next) => {
+  try {
+    const saved = setPromptNotes(req.body?.value);
+    res.json({
+      prompt_notes: saved.value,
+      prompt_notes_updated_at: saved.updated_at,
+      effective_prompt: buildHeartbeatPrompt(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/admin/messages', requireAdminToken, (_req, res) => {
+  res.json({ messages: listMessages() });
+});
+
+app.patch('/api/admin/messages/:id', requireAdminToken, (req, res, next) => {
+  try {
+    const message = updateMessage(req.params.id, req.body);
+    res.json(message);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/api/admin/messages/:id', requireAdminToken, (req, res, next) => {
+  try {
+    deleteMessage(req.params.id);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/admin/heartbeat', requireAdminToken, (_req, res, next) => {
+  try {
+    const result = runHeartbeat();
+    broadcast({ type: 'state', state: result.state });
+    broadcast({ type: 'diary', entry: result.diaryEntry });
+    res.json({
+      ...result,
+      diary: getAllDiaryEntries(100),
+      messages: listMessages(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.use(express.static(dist));
+
+app.get(['/admin', '/admin/{*splat}'], (_req, res) => {
+  res.sendFile(path.join(dist, 'index.html'));
+});
 
 app.use((err, _req, res, _next) => {
   const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
@@ -100,7 +191,7 @@ server.listen(port, () => {
   console.log(`Dick's World server listening on http://localhost:${port}`);
   if (!adminApiToken) {
     console.warn(
-      'WARNING: ADMIN_API_TOKEN is unset — write endpoints (PATCH/PUT /api/state, POST /api/diary) are unauthenticated.',
+      'WARNING: ADMIN_API_TOKEN is unset — write endpoints and /api/admin/* are unauthenticated.',
     );
   }
 });
