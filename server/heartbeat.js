@@ -117,14 +117,15 @@ export function runHeartbeat() {
     mood: nextStep.mood,
   });
 
-  if (flagged.length > 0) {
-    markMessagesHandled(flagged.map((m) => m.id));
+  const processedMessageIds = flagged.length > 0 ? [flagged[0].id] : [];
+  if (processedMessageIds.length > 0) {
+    markMessagesHandled(processedMessageIds);
   }
 
   return {
     state,
     diaryEntry,
-    processedMessageIds: flagged.map((m) => m.id),
+    processedMessageIds,
     prompt,
     triggeredAt: state.updated_at,
   };
