@@ -277,6 +277,60 @@ describe('LLM heartbeat execution and deterministic fallback brain', () => {
 
     updateMessage(msg.id, { flagged_for_heartbeat: false });
   });
+
+  it('preserves newly updated admin replies flagged while an LLM heartbeat is in flight', async () => {
+    for (const existing of getFlaggedMessages()) {
+      updateMessage(existing.id, { flagged_for_heartbeat: false });
+    }
+    const msg = addMessage({ sender: 'Bob', body: 'Hello Dick!' });
+    updateMessage(msg.id, { flagged_for_heartbeat: true });
+    updateDogState({ location: 'bed', posture: 'quadruped', energy: 80, mood: 'cozy', action: 'Resting' });
+
+    const mockFetch = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      updateMessage(msg.id, {
+        admin_reply: 'Tell Bob thanks for the bone!',
+        flagged_for_heartbeat: true,
+      });
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    nextLocation: 'desk',
+                    posture: 'biped',
+                    action: 'Reading mail from Bob',
+                    newMood: 'intrigued',
+                    diaryEntry: 'Read a note from Bob at the desk.',
+                    energyDelta: -5,
+                  }),
+                },
+              },
+            ],
+          };
+        },
+      };
+    };
+
+    const result = await runHeartbeat({
+      apiKey: 'test-key',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: 'qwen/qwen3.8-27b:free',
+      fetchImpl: mockFetch,
+      logger: createMockLogger(),
+    });
+
+    assert.deepEqual(result.processedMessageIds, []);
+    const stillFlagged = getFlaggedMessages().find((m) => m.id === msg.id);
+    assert.ok(stillFlagged);
+    assert.equal(stillFlagged.admin_reply, 'Tell Bob thanks for the bone!');
+
+    updateMessage(msg.id, { flagged_for_heartbeat: false });
+  });
 });
 
 describe('POST /api/trigger-heartbeat auth and WebSocket broadcast', () => {
