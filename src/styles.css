@@ -71,7 +71,8 @@ h1.is-dark-scene {
 }
 
 .hud-card,
-.diary-panel {
+.diary-panel,
+.mailbox-drawer {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid rgba(154, 79, 38, 0.16);
@@ -147,6 +148,68 @@ h1.is-dark-scene {
 .hud-count {
   font-size: 11px;
   opacity: 0.8;
+}
+
+.hud-write-toggle {
+  margin-top: 10px;
+}
+
+.mailbox-drawer {
+  padding: 13px 15px;
+  max-height: max(120px, calc(100dvh - 180px));
+  overflow-y: auto;
+}
+
+.mailbox-drawer h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.mailbox-drawer fieldset {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.mailbox-drawer label,
+.mailbox-actions {
+  font-size: 12px;
+}
+
+.mailbox-drawer input,
+.mailbox-drawer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border: 1px solid rgba(154, 79, 38, 0.35);
+  border-radius: 8px;
+  background: #fffdf9;
+  color: inherit;
+  font: inherit;
+}
+
+.mailbox-drawer textarea {
+  resize: vertical;
+}
+
+.mailbox-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mailbox-success,
+.mailbox-error {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.mailbox-error {
+  color: #b42318;
 }
 
 .hud-action {
@@ -635,7 +698,7 @@ h1.is-dark-scene {
   font-weight: 600;
 }
 
-.admin-inbox-header {
+.admin-mailbox-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -663,7 +726,7 @@ h1.is-dark-scene {
   background: #fffdf9;
 }
 
-.admin-message.is-unread {
+.admin-message.status-pending {
   border-left: 4px solid #9a4f26;
 }
 
@@ -691,21 +754,13 @@ h1.is-dark-scene {
   font-weight: 700;
 }
 
-.admin-badge-flag {
-  background: rgba(47, 143, 131, 0.16);
-  color: #1d5b53;
-}
-
 .admin-message-body {
   margin: 0;
   font-size: 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
-.admin-reply-row {
-  display: flex;
-  gap: 8px;
-}
-
-.admin-reply-row .admin-input {
-  flex: 1;
+.admin-mailbox-pages {
+  margin-top: 12px;
 }

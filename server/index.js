@@ -8,7 +8,6 @@ import { WebSocket, WebSocketServer } from 'ws';
 import {
   addDiaryEntry,
   addMessage,
-  countMessages,
   deleteMessage,
   getAllDiaryEntries,
   getDiaryEntries,
@@ -154,11 +153,11 @@ export function createAppServer({
   });
 
   const MESSAGE_WINDOW_MS = 10 * 60 * 1000;
-  const MESSAGE_MAX_PER_WINDOW = 5;
+  const MESSAGE_MAX_PER_WINDOW = 3;
   const MESSAGE_TRACKER_MAX_KEYS = 2000;
   const messageBuckets = new Map();
 
-  function rateLimitMessages(req, res, next) {
+  app.post('/api/messages', (req, res, next) => {
     const now = Date.now();
     const key = req.ip || req.socket.remoteAddress || 'unknown';
     const timestamps = (messageBuckets.get(key) || []).filter((ts) => now - ts < MESSAGE_WINDOW_MS);
@@ -167,21 +166,17 @@ export function createAppServer({
       return res.status(429).json({ error: 'Too many messages. Please try again later.' });
     }
 
-    timestamps.push(now);
-    messageBuckets.delete(key);
-    messageBuckets.set(key, timestamps);
-
-    if (messageBuckets.size > MESSAGE_TRACKER_MAX_KEYS) {
-      const oldestKey = messageBuckets.keys().next().value;
-      if (oldestKey !== undefined) messageBuckets.delete(oldestKey);
-    }
-    return next();
-  }
-
-  app.post('/api/messages', rateLimitMessages, (req, res, next) => {
     try {
-      const message = addMessage(req.body);
-      res.status(201).json(message);
+      addMessage(req.body);
+      timestamps.push(now);
+      messageBuckets.delete(key);
+      messageBuckets.set(key, timestamps);
+
+      if (messageBuckets.size > MESSAGE_TRACKER_MAX_KEYS) {
+        const oldestKey = messageBuckets.keys().next().value;
+        if (oldestKey !== undefined) messageBuckets.delete(oldestKey);
+      }
+      res.status(201).json({ ok: true, message: "Delivered to Dick's mailbox for review." });
     } catch (err) {
       next(err);
     }
@@ -198,6 +193,7 @@ export function createAppServer({
 
   app.get('/api/admin/overview', (_req, res) => {
     const notes = getPromptNotes();
+    const mailbox = listMessages('all');
     res.json({
       auth_required: true,
       soul: readSoul({ logger }),
@@ -206,8 +202,9 @@ export function createAppServer({
       effective_prompt: buildHeartbeatPrompt({ logger }),
       state: getDogState(),
       diary: getAllDiaryEntries(100),
-      messages: listMessages(),
-      messages_total: countMessages(),
+      messages: mailbox.messages,
+      messages_total: mailbox.total,
+      message_counts: mailbox.counts,
     });
   });
 
@@ -225,10 +222,7 @@ export function createAppServer({
   });
 
   app.get('/api/admin/messages', (req, res) => {
-    res.json({
-      messages: listMessages(req.query.limit, req.query.offset),
-      total: countMessages(),
-    });
+    res.json(listMessages(req.query.status, req.query.limit, req.query.offset));
   });
 
   app.patch('/api/admin/messages/:id', (req, res, next) => {
@@ -252,11 +246,13 @@ export function createAppServer({
   app.post('/api/admin/heartbeat', async (_req, res, next) => {
     try {
       const result = await executeAndBroadcastHeartbeat();
+      const mailbox = listMessages('all');
       res.json({
         ...result,
         diary: getAllDiaryEntries(100),
-        messages: listMessages(),
-        messages_total: countMessages(),
+        messages: mailbox.messages,
+        messages_total: mailbox.total,
+        message_counts: mailbox.counts,
       });
     } catch (err) {
       next(err);

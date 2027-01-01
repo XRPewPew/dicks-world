@@ -16,6 +16,17 @@ if (dbPath !== ':memory:') {
 export const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 
+const createMessagesTable = `
+  CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_name TEXT NOT NULL DEFAULT 'Anonymous',
+    body TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'processed')),
+    created_at TEXT NOT NULL,
+    processed_at TEXT
+  );
+`;
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS dog_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -40,17 +51,28 @@ db.exec(`
     updated_at TEXT NOT NULL
   );
 
-  CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    sender TEXT NOT NULL,
-    body TEXT NOT NULL,
-    is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
-    flagged_for_heartbeat INTEGER NOT NULL DEFAULT 0 CHECK (flagged_for_heartbeat IN (0, 1)),
-    admin_reply TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
+  ${createMessagesTable}
 `);
+
+db.transaction(() => {
+  const columns = db.pragma('table_info(messages)').map((column) => column.name);
+  if (columns.includes('sender_name')) return;
+
+  const sequence = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'messages'").get();
+  db.exec(`
+    ALTER TABLE messages RENAME TO legacy_messages;
+    ${createMessagesTable}
+    INSERT INTO messages (id, sender_name, body, status, created_at)
+    SELECT id, COALESCE(NULLIF(SUBSTR(TRIM(sender), 1, 40), ''), 'Anonymous'), body,
+           CASE WHEN flagged_for_heartbeat = 1 THEN 'approved' ELSE 'pending' END, created_at
+    FROM legacy_messages;
+    DROP TABLE legacy_messages;
+  `);
+  if (sequence) {
+    db.prepare("DELETE FROM sqlite_sequence WHERE name = 'messages'").run();
+    db.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES ('messages', ?)").run(sequence.seq);
+  }
+}).immediate();
 
 function seed() {
   const nowIso = new Date().toISOString();
@@ -95,13 +117,12 @@ function seed() {
   if (!messagesSeeded) {
     const now = Date.now();
     const insertMsg = db.prepare(
-      `INSERT INTO messages (sender, body, is_read, flagged_for_heartbeat, admin_reply, created_at, updated_at)
-       VALUES (?, ?, ?, ?, '', ?, ?)`,
+      'INSERT INTO messages (sender_name, body, created_at) VALUES (?, ?, ?)',
     );
     const t1 = new Date(now - 1800_000).toISOString();
     const t2 = new Date(now - 600_000).toISOString();
-    insertMsg.run('Neighbor Sam', 'Hey Dick! Left a biscuit by the porch.', 0, 1, t1, t1);
-    insertMsg.run('Squirrel Watch', 'Saw a huge grey squirrel near the oak tree today.', 0, 0, t2, t2);
+    insertMsg.run('Neighbor Sam', 'Hey Dick! Left a biscuit by the porch.', t1);
+    insertMsg.run('Squirrel Watch', 'Saw a huge grey squirrel near the oak tree today.', t2);
     db.prepare(
       "INSERT INTO admin_settings (key, value, updated_at) VALUES ('messages_seeded', '1', ?)",
     ).run(nowIso);
@@ -259,89 +280,78 @@ export function getAllDiaryEntries(limit = 100) {
   return selectDiaryStmt.all(clamped);
 }
 
-function serializeMessage(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    sender: row.sender,
-    body: row.body,
-    is_read: Boolean(row.is_read),
-    flagged_for_heartbeat: Boolean(row.flagged_for_heartbeat),
-    admin_reply: row.admin_reply,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  };
-}
+const MESSAGE_STATUSES = ['pending', 'approved', 'rejected', 'processed'];
 
 const selectMessagesStmt = db.prepare(
-  `SELECT id, sender, body, is_read, flagged_for_heartbeat, admin_reply, created_at, updated_at
-   FROM messages
+  `SELECT * FROM messages
+   WHERE ? = 'all' OR status = ?
    ORDER BY created_at DESC, id DESC
    LIMIT ? OFFSET ?`,
 );
 
-const countMessagesStmt = db.prepare('SELECT COUNT(*) AS count FROM messages');
+const countMessagesStmt = db.prepare('SELECT status, COUNT(*) AS count FROM messages GROUP BY status');
 
-const selectFlaggedMessagesStmt = db.prepare(
-  `SELECT id, sender, body, is_read, flagged_for_heartbeat, admin_reply, created_at, updated_at
-   FROM messages
-   WHERE flagged_for_heartbeat = 1
-   ORDER BY created_at ASC, id ASC`,
-);
-
-const selectMessageByIdStmt = db.prepare(
-  `SELECT id, sender, body, is_read, flagged_for_heartbeat, admin_reply, created_at, updated_at
-   FROM messages
-   WHERE id = ?`,
+const selectApprovedMessagesStmt = db.prepare(
+  `SELECT * FROM messages
+   WHERE status = 'approved'
+   ORDER BY created_at ASC, id ASC
+   LIMIT 3`,
 );
 
 const insertMessageStmt = db.prepare(
-  `INSERT INTO messages (sender, body, is_read, flagged_for_heartbeat, admin_reply, created_at, updated_at)
-   VALUES (?, ?, 0, 0, '', ?, ?)`,
+  'INSERT INTO messages (sender_name, body, created_at) VALUES (?, ?, ?) RETURNING *',
 );
 
 const updateMessageStmt = db.prepare(
-  `UPDATE messages
-   SET is_read = @is_read,
-       flagged_for_heartbeat = @flagged_for_heartbeat,
-       admin_reply = @admin_reply,
-       updated_at = @updated_at
-   WHERE id = @id`,
+  'UPDATE messages SET status = ?, processed_at = NULL WHERE id = ? RETURNING *',
 );
 
 const deleteMessageStmt = db.prepare('DELETE FROM messages WHERE id = ?');
 
-export function listMessages(limit = 200, offset = 0) {
+export function listMessages(status = 'pending', limit = 200, offset = 0) {
+  if (status !== 'all' && !MESSAGE_STATUSES.includes(status)) {
+    throw validationError('Invalid message status filter');
+  }
   const parsedLimit = Number.isFinite(Number(limit)) ? Math.floor(Number(limit)) : 200;
   const clampedLimit = Math.max(1, Math.min(500, parsedLimit));
   const parsedOffset = Number.isFinite(Number(offset)) ? Math.floor(Number(offset)) : 0;
   const clampedOffset = Math.max(0, parsedOffset);
-  return selectMessagesStmt.all(clampedLimit, clampedOffset).map(serializeMessage);
+  const counts = { pending: 0, approved: 0, rejected: 0, processed: 0, all: 0 };
+  for (const { status, count } of countMessagesStmt.all()) {
+    counts[status] = count;
+    counts.all += count;
+  }
+  return {
+    messages: selectMessagesStmt.all(status, status, clampedLimit, clampedOffset),
+    total: counts[status],
+    counts,
+  };
 }
 
-export function countMessages() {
-  return countMessagesStmt.get().count;
+export function getApprovedMessages() {
+  return selectApprovedMessagesStmt.all();
 }
 
-export function getFlaggedMessages() {
-  return selectFlaggedMessagesStmt.all().map(serializeMessage);
+function stripHtml(value) {
+  return value.replace(/<!--[\s\S]*?-->|<\/?[a-z](?:"[^"]*"|'[^']*'|[^'">])*>/gi, '').trim();
 }
 
 export function addMessage(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw validationError('Request body must be a JSON object');
   }
-  const sender = typeof payload.sender === 'string' ? payload.sender.trim() : '';
-  const body = typeof payload.body === 'string' ? payload.body.trim() : '';
-  if (!sender || sender.length > 80) {
-    throw validationError('sender must be a non-empty string (max 80 chars)');
+  if (payload.sender_name !== undefined && typeof payload.sender_name !== 'string') {
+    throw validationError('Name must be text (max 40 characters).');
   }
-  if (!body || body.length > 1000) {
-    throw validationError('body must be a non-empty string (max 1000 chars)');
+  const senderName = stripHtml(payload.sender_name ?? '') || 'Anonymous';
+  const body = typeof payload.body === 'string' ? stripHtml(payload.body) : '';
+  if (senderName.length > 40) {
+    throw validationError('Name must be 40 characters or fewer.');
   }
-  const now = new Date().toISOString();
-  const result = insertMessageStmt.run(sender, body, now, now);
-  return serializeMessage(selectMessageByIdStmt.get(result.lastInsertRowid));
+  if (!body || body.length > 280) {
+    throw validationError('Message must be between 1 and 280 characters.');
+  }
+  return insertMessageStmt.get(senderName, body, new Date().toISOString());
 }
 
 function parseMessageId(rawId) {
@@ -357,54 +367,14 @@ export function updateMessage(rawId, patch) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     throw validationError('Request body must be a JSON object');
   }
-  const existing = selectMessageByIdStmt.get(id);
-  if (!existing) {
+  if (patch.status !== 'approved' && patch.status !== 'rejected') {
+    throw validationError('Status must be approved or rejected');
+  }
+  const updated = updateMessageStmt.get(patch.status, id);
+  if (!updated) {
     throw notFoundError('Message not found');
   }
-
-  const hasField =
-    patch.is_read !== undefined ||
-    patch.flagged_for_heartbeat !== undefined ||
-    patch.admin_reply !== undefined;
-  if (!hasField) {
-    throw validationError(
-      'Request body must include at least one of: is_read, flagged_for_heartbeat, admin_reply',
-    );
-  }
-
-  let isRead = existing.is_read;
-  if (patch.is_read !== undefined) {
-    if (typeof patch.is_read !== 'boolean') {
-      throw validationError('is_read must be a boolean');
-    }
-    isRead = patch.is_read ? 1 : 0;
-  }
-
-  let flagged = existing.flagged_for_heartbeat;
-  if (patch.flagged_for_heartbeat !== undefined) {
-    if (typeof patch.flagged_for_heartbeat !== 'boolean') {
-      throw validationError('flagged_for_heartbeat must be a boolean');
-    }
-    flagged = patch.flagged_for_heartbeat ? 1 : 0;
-  }
-
-  let adminReply = existing.admin_reply;
-  if (patch.admin_reply !== undefined) {
-    if (typeof patch.admin_reply !== 'string' || patch.admin_reply.length > 1000) {
-      throw validationError('admin_reply must be a string (max 1000 chars)');
-    }
-    adminReply = patch.admin_reply.trim();
-  }
-
-  const updatedAt = new Date().toISOString();
-  updateMessageStmt.run({
-    id,
-    is_read: isRead,
-    flagged_for_heartbeat: flagged,
-    admin_reply: adminReply,
-    updated_at: updatedAt,
-  });
-  return serializeMessage(selectMessageByIdStmt.get(id));
+  return updated;
 }
 
 export function deleteMessage(rawId) {
@@ -415,29 +385,10 @@ export function deleteMessage(rawId) {
   }
 }
 
-const markHandledStmt = db.prepare(
-  'UPDATE messages SET flagged_for_heartbeat = 0, is_read = 1, updated_at = ? WHERE id = ?',
+const markProcessedStmt = db.prepare(
+  "UPDATE messages SET status = 'processed', processed_at = ? WHERE id = ? AND status = 'approved'",
 );
 
-const markHandledIfUnchangedStmt = db.prepare(
-  'UPDATE messages SET flagged_for_heartbeat = 0, is_read = 1, updated_at = ? WHERE id = ? AND flagged_for_heartbeat = 1 AND admin_reply = ?',
+export const markMessagesProcessed = db.transaction((ids, nowIso) =>
+  ids.filter((id) => markProcessedStmt.run(nowIso, id).changes > 0),
 );
-
-export function markMessagesHandled(items) {
-  if (!items.length) return [];
-  const now = new Date().toISOString();
-  const handledIds = [];
-  const tx = db.transaction((entries) => {
-    for (const entry of entries) {
-      if (entry && typeof entry === 'object') {
-        const result = markHandledIfUnchangedStmt.run(now, entry.id, entry.admin_reply);
-        if (result.changes > 0) handledIds.push(entry.id);
-      } else {
-        const result = markHandledStmt.run(now, entry);
-        if (result.changes > 0) handledIds.push(entry);
-      }
-    }
-  });
-  tx(items);
-  return handledIds;
-}

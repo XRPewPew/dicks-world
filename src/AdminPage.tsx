@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { AdminMailbox } from './AdminMailbox';
 import type { DiaryEntry, DogState } from './useDogSync';
-
-interface VisitorMessage {
-  id: number;
-  sender: string;
-  body: string;
-  is_read: boolean;
-  flagged_for_heartbeat: boolean;
-  admin_reply: string;
-  created_at: string;
-  updated_at: string;
-}
 
 interface AdminOverview {
   soul: string;
@@ -19,11 +9,7 @@ interface AdminOverview {
   effective_prompt: string;
   state: DogState;
   diary: DiaryEntry[];
-  messages: VisitorMessage[];
-  messages_total: number;
 }
-
-type InboxFilter = 'all' | 'unread' | 'flagged';
 
 const TOKEN_KEY = 'dicks-world-admin-token';
 
@@ -52,10 +38,7 @@ export function AdminPage() {
   const [savingNotes, setSavingNotes] = useState(false);
   const [triggering, setTriggering] = useState(false);
   const [notice, setNotice] = useState('');
-  const [filter, setFilter] = useState<InboxFilter>('all');
-  const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
-  const [busyMessageId, setBusyMessageId] = useState<number | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [mailboxRevision, setMailboxRevision] = useState(0);
 
   const apiFetch = useCallback(
     (url: string, init: RequestInit = {}, overrideToken?: string) => {
@@ -99,9 +82,7 @@ export function AdminPage() {
         const data = (await res.json()) as AdminOverview;
         setOverview(data);
         setPromptDraft(data.prompt_notes);
-        setReplyDrafts(
-          Object.fromEntries(data.messages.map((m) => [m.id, m.admin_reply])),
-        );
+        setMailboxRevision((revision) => revision + 1);
         setNeedsAuth(false);
         return true;
       } catch (err) {
@@ -133,13 +114,13 @@ export function AdminPage() {
     }
   }
 
-  function handleSignOut() {
+  const handleSignOut = useCallback(() => {
     sessionStorage.removeItem(TOKEN_KEY);
     setToken('');
     setOverview(null);
     setNeedsAuth(true);
     setNotice('');
-  }
+  }, []);
 
   async function handleSavePromptNotes(e: FormEvent) {
     e.preventDefault();
@@ -182,28 +163,12 @@ export function AdminPage() {
       const data = (await res.json()) as {
         state: DogState;
         diary: DiaryEntry[];
-        messages: VisitorMessage[];
-        messages_total: number;
-        processedMessageIds: number[];
         prompt: string;
       };
-      const processed = new Set(data.processedMessageIds ?? []);
-      setOverview((prev) => {
-        if (!prev) return prev;
-        const existingUpdated = prev.messages.map((m) =>
-          processed.has(m.id) ? { ...m, flagged_for_heartbeat: false, is_read: true } : m,
-        );
-        const existingIds = new Set(existingUpdated.map((m) => m.id));
-        const newlyArrived = data.messages.filter((m) => !existingIds.has(m.id));
-        return {
-          ...prev,
-          state: data.state,
-          diary: data.diary,
-          messages: [...newlyArrived, ...existingUpdated],
-          messages_total: data.messages_total,
-          effective_prompt: data.prompt,
-        };
-      });
+      setOverview((prev) => (prev
+        ? { ...prev, state: data.state, diary: data.diary, effective_prompt: data.prompt }
+        : prev));
+      setMailboxRevision((revision) => revision + 1);
       setNotice(
         `Heartbeat ran — Dick is now ${data.state.mood} at ${data.state.location} (${data.state.energy}% energy).`,
       );
@@ -211,105 +176,6 @@ export function AdminPage() {
       setNotice(err instanceof Error ? err.message : 'Heartbeat failed');
     } finally {
       setTriggering(false);
-    }
-  }
-
-  async function patchMessage(
-    id: number,
-    patch: Partial<Pick<VisitorMessage, 'is_read' | 'flagged_for_heartbeat' | 'admin_reply'>>,
-  ) {
-    setBusyMessageId(id);
-    setNotice('');
-    try {
-      const res = await apiFetch(`/api/admin/messages/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      });
-      if (res.status === 401) {
-        handleSignOut();
-        return;
-      }
-      if (!res.ok) throw new Error('Failed to update message');
-      const updated = (await res.json()) as VisitorMessage;
-      setOverview((prev) =>
-        prev
-          ? {
-              ...prev,
-              messages: prev.messages.map((m) => (m.id === id ? updated : m)),
-            }
-          : prev,
-      );
-      if (patch.admin_reply !== undefined) {
-        setReplyDrafts((prev) => ({ ...prev, [id]: updated.admin_reply }));
-      }
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Update failed');
-    } finally {
-      setBusyMessageId(null);
-    }
-  }
-
-  async function handleDeleteMessage(id: number) {
-    setBusyMessageId(id);
-    setNotice('');
-    try {
-      const res = await apiFetch(`/api/admin/messages/${id}`, { method: 'DELETE' });
-      if (res.status === 401) {
-        handleSignOut();
-        return;
-      }
-      if (!res.ok) throw new Error('Failed to delete message');
-      setOverview((prev) =>
-        prev
-          ? {
-              ...prev,
-              messages: prev.messages.filter((m) => m.id !== id),
-              messages_total: Math.max(0, prev.messages_total - 1),
-            }
-          : prev,
-      );
-      setNotice('Message deleted.');
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Delete failed');
-    } finally {
-      setBusyMessageId(null);
-    }
-  }
-
-  async function handleLoadMoreMessages() {
-    if (!overview) return;
-    setLoadingMore(true);
-    try {
-      const res = await apiFetch(
-        `/api/admin/messages?limit=200&offset=${overview.messages.length}`,
-      );
-      if (res.status === 401) {
-        handleSignOut();
-        return;
-      }
-      if (!res.ok) throw new Error('Failed to load older messages');
-      const data = (await res.json()) as { messages: VisitorMessage[]; total: number };
-      setOverview((prev) => {
-        if (!prev) return prev;
-        const existingIds = new Set(prev.messages.map((m) => m.id));
-        const extra = data.messages.filter((m) => !existingIds.has(m.id));
-        return {
-          ...prev,
-          messages: [...prev.messages, ...extra],
-          messages_total: data.total,
-        };
-      });
-      setReplyDrafts((prev) => {
-        const next = { ...prev };
-        for (const m of data.messages) {
-          if (next[m.id] === undefined) next[m.id] = m.admin_reply;
-        }
-        return next;
-      });
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Failed to load messages');
-    } finally {
-      setLoadingMore(false);
     }
   }
 
@@ -356,14 +222,6 @@ export function AdminPage() {
       </main>
     );
   }
-
-  const unreadCount = overview.messages.filter((m) => !m.is_read).length;
-  const flaggedCount = overview.messages.filter((m) => m.flagged_for_heartbeat).length;
-  const visibleMessages = overview.messages.filter((m) => {
-    if (filter === 'unread') return !m.is_read;
-    if (filter === 'flagged') return m.flagged_for_heartbeat;
-    return true;
-  });
 
   return (
     <main className="admin-page">
@@ -483,146 +341,7 @@ export function AdminPage() {
           </section>
         </div>
 
-        <section className="admin-card" aria-label="Visitor inbox">
-          <div className="admin-inbox-header">
-            <h2>Inbox / Mailbox</h2>
-            <div className="admin-filters" role="group" aria-label="Filter messages">
-              <button
-                type="button"
-                className="admin-chip"
-                aria-pressed={filter === 'all'}
-                onClick={() => setFilter('all')}
-              >
-                All ({overview.messages.length})
-              </button>
-              <button
-                type="button"
-                className="admin-chip"
-                aria-pressed={filter === 'unread'}
-                onClick={() => setFilter('unread')}
-              >
-                Unread ({unreadCount})
-              </button>
-              <button
-                type="button"
-                className="admin-chip"
-                aria-pressed={filter === 'flagged'}
-                onClick={() => setFilter('flagged')}
-              >
-                Flagged ({flaggedCount})
-              </button>
-            </div>
-          </div>
-
-          {visibleMessages.length === 0 ? (
-            <p className="admin-muted">No messages in this view.</p>
-          ) : (
-            <ul className="admin-message-list">
-              {visibleMessages.map((msg) => {
-                const busy = busyMessageId === msg.id;
-                const draft = replyDrafts[msg.id] ?? '';
-                return (
-                  <li
-                    key={msg.id}
-                    className={`admin-message ${msg.is_read ? 'is-read' : 'is-unread'}`}
-                  >
-                    <div className="admin-message-top">
-                      <div className="admin-message-sender">
-                        <strong>{msg.sender}</strong>
-                        <span className="admin-badge">
-                          {msg.is_read ? 'Read' : 'Unread'}
-                        </span>
-                        {msg.flagged_for_heartbeat && (
-                          <span className="admin-badge admin-badge-flag">
-                            Next heartbeat
-                          </span>
-                        )}
-                      </div>
-                      <time className="admin-timestamp" dateTime={msg.created_at}>
-                        {formatTime(msg.created_at)}
-                      </time>
-                    </div>
-
-                    <p className="admin-message-body">{msg.body}</p>
-
-                    <div className="admin-reply-row">
-                      <input
-                        type="text"
-                        className="admin-input"
-                        value={draft}
-                        onChange={(e) =>
-                          setReplyDrafts((prev) => ({ ...prev, [msg.id]: e.target.value }))
-                        }
-                        placeholder="Optional reply or note for Dick's next heartbeat…"
-                      />
-                      <button
-                        type="button"
-                        className="admin-btn"
-                        disabled={busy}
-                        onClick={() =>
-                          patchMessage(msg.id, {
-                            admin_reply: draft,
-                            flagged_for_heartbeat: true,
-                          })
-                        }
-                      >
-                        Reply &amp; Flag
-                      </button>
-                    </div>
-
-                    <div className="admin-message-actions">
-                      <button
-                        type="button"
-                        className="admin-btn"
-                        disabled={busy}
-                        onClick={() => patchMessage(msg.id, { is_read: !msg.is_read })}
-                      >
-                        {msg.is_read ? 'Mark unread' : 'Mark as read'}
-                      </button>
-                      <button
-                        type="button"
-                        className="admin-btn"
-                        disabled={busy}
-                        onClick={() =>
-                          patchMessage(msg.id, {
-                            flagged_for_heartbeat: !msg.flagged_for_heartbeat,
-                          })
-                        }
-                      >
-                        {msg.flagged_for_heartbeat
-                          ? 'Unflag heartbeat'
-                          : 'Flag for heartbeat'}
-                      </button>
-                      <button
-                        type="button"
-                        className="admin-btn admin-btn-danger"
-                        disabled={busy}
-                        onClick={() => handleDeleteMessage(msg.id)}
-                      >
-                        Delete spam
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {overview.messages.length < overview.messages_total && (
-            <div className="admin-actions-row" style={{ marginTop: 12 }}>
-              <button
-                type="button"
-                className="admin-btn"
-                disabled={loadingMore}
-                onClick={handleLoadMoreMessages}
-              >
-                {loadingMore
-                  ? 'Loading…'
-                  : `Load older messages (${overview.messages_total - overview.messages.length} remaining)`}
-              </button>
-            </div>
-          )}
-        </section>
+        <AdminMailbox apiFetch={apiFetch} revision={mailboxRevision} onUnauthorized={handleSignOut} />
       </div>
     </main>
   );
