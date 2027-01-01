@@ -395,9 +395,10 @@ export async function runHeartbeat(options = {}) {
     mood: guarded.mood,
   });
 
+  const readMessages = source === 'llm' ? approvedMessages : approvedMessages.slice(0, 1);
   const processedMessageIds =
-    !guarded.overridden && approvedMessages.length > 0
-      ? markMessagesProcessed(approvedMessages.map(({ id }) => id), state.updated_at)
+    !guarded.overridden && readMessages.length > 0
+      ? markMessagesProcessed(readMessages.map(({ id }) => id), state.updated_at)
       : [];
 
   return {
