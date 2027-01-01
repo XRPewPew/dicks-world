@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MailboxDrawer } from './MailboxDrawer';
 import type { DiaryEntry, DogState } from './useDogSync';
 
 interface HudProps {
@@ -20,6 +21,7 @@ function formatTimestamp(iso: string) {
 
 export function Hud({ dogState, diary, connected }: HudProps) {
   const [diaryOpen, setDiaryOpen] = useState(false);
+  const [mailboxOpen, setMailboxOpen] = useState(false);
 
   const energy = dogState ? Math.max(0, Math.min(100, dogState.energy)) : 0;
 
@@ -40,7 +42,10 @@ export function Hud({ dogState, diary, connected }: HudProps) {
               className="hud-diary-toggle"
               aria-expanded={diaryOpen}
               aria-controls="dick-diary-panel"
-              onClick={() => setDiaryOpen((open) => !open)}
+              onClick={() => {
+                setDiaryOpen((open) => !open);
+                setMailboxOpen(false);
+              }}
             >
               Diary
               <span className="hud-count">{diary.length}</span>
@@ -65,7 +70,21 @@ export function Hud({ dogState, diary, connected }: HudProps) {
               <div className="hud-energy-fill" style={{ width: `${energy}%` }} />
             </div>
           </div>
+          <button
+            type="button"
+            className="hud-diary-toggle hud-write-toggle"
+            aria-expanded={mailboxOpen}
+            aria-controls="dick-mailbox-panel"
+            onClick={() => {
+              setMailboxOpen((open) => !open);
+              setDiaryOpen(false);
+            }}
+          >
+            Write to Dick
+          </button>
         </div>
+
+        <MailboxDrawer open={mailboxOpen} />
 
         {diaryOpen && (
           <section id="dick-diary-panel" className="diary-panel" aria-label="Dick's diary">
