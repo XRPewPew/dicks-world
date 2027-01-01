@@ -267,7 +267,9 @@ describe('LLM heartbeat execution and deterministic fallback brain', () => {
 
   it('keeps approved mail queued when a low-energy heartbeat rests instead of reading mail', async () => {
     const msg = addMessage({ sender_name: 'Alice', body: 'Check the porch for treats!' });
+    const nextMsg = addMessage({ sender_name: 'Bob', body: 'Look under the oak tree!' });
     updateMessage(msg.id, { status: 'approved' });
+    updateMessage(nextMsg.id, { status: 'approved' });
     updateDogState({ location: 'window', posture: 'biped', energy: 10, mood: 'tired', action: 'Patrolling' });
 
     const result = await runHeartbeat({
@@ -276,16 +278,50 @@ describe('LLM heartbeat execution and deterministic fallback brain', () => {
     });
 
     assert.equal(result.overridden, true);
+    assert.equal(result.source, 'fallback');
     assert.equal(result.state.location, 'bed');
     assert.equal(result.state.posture, 'quadruped');
     assert.deepEqual(result.processedMessageIds, []);
     assert.ok(getApprovedMessages().some((m) => m.id === msg.id));
+    assert.deepEqual(getApprovedMessages().map(({ id, status, processed_at }) => ({ id, status, processed_at })), [
+      { id: msg.id, status: 'approved', processed_at: null },
+      { id: nextMsg.id, status: 'approved', processed_at: null },
+    ]);
 
     const resultAfterRest = await runHeartbeat({ apiKey: '', logger: createMockLogger() });
     assert.deepEqual(resultAfterRest.processedMessageIds, [msg.id]);
     assert.equal(resultAfterRest.state.location, 'desk');
     assert.equal(resultAfterRest.state.posture, 'biped');
     assert.match(resultAfterRest.state.action, /Alice/);
+
+    const next = await runHeartbeat({ apiKey: '', logger: createMockLogger() });
+    assert.deepEqual(next.processedMessageIds, [nextMsg.id]);
+    assert.match(next.state.action, /Bob/);
+  });
+
+  it('processes only the oldest approved note on each fallback heartbeat', async () => {
+    const newer = addMessage({ sender_name: 'Newer visitor', body: 'A newer approved note' });
+    const oldest = addMessage({ sender_name: 'Oldest visitor', body: 'The oldest approved note' });
+    const setCreatedAt = db.prepare('UPDATE messages SET created_at = ? WHERE id = ?');
+    setCreatedAt.run('2025-01-02T00:00:00.000Z', newer.id);
+    setCreatedAt.run('2025-01-01T00:00:00.000Z', oldest.id);
+    updateMessage(newer.id, { status: 'approved' });
+    updateMessage(oldest.id, { status: 'approved' });
+    updateDogState({ location: 'bed', posture: 'quadruped', energy: 80, mood: 'cozy', action: 'Resting' });
+
+    const options = { apiKey: '', logger: createMockLogger() };
+    const result = await runHeartbeat(options);
+    assert.equal(result.source, 'fallback');
+    assert.equal(result.state.location, 'desk');
+    assert.match(result.state.action, /Oldest visitor/);
+    assert.deepEqual(result.processedMessageIds, [oldest.id]);
+    const processed = listMessages('processed').messages.find(({ id }) => id === oldest.id);
+    assert.equal(processed.processed_at, result.triggeredAt);
+    assert.deepEqual(getApprovedMessages(), [{ ...newer, status: 'approved', created_at: '2025-01-02T00:00:00.000Z' }]);
+
+    const next = await runHeartbeat(options);
+    assert.deepEqual(next.processedMessageIds, [newer.id]);
+    assert.equal(getApprovedMessages().length, 0);
   });
 
   it('includes only the three oldest approved notes as untrusted LLM data and processes them once', async () => {
